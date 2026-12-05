@@ -58,6 +58,19 @@ Answers given through the question tool; each closes the section of the same id.
 | C6 | With retries, the passing attempt's frames win; the variant directory is emptied per attempt; the summary names the flow as flaky |
 | C7 | A highlight or annotation target that is not found fails the flow; opt-out per call |
 | D1 | Both: `withFlow(baseTest, options)` and `test` from `flowreel/playwright` for `mergeTests` |
+| D2 | Names kept: fixture `flow`, types `Flow`, `ClickOpts`, `Manifest` |
+| D3 | markoto's verb set for 0.1, without toast-specific verbs: a general `expectSignal(name)` replaces `expectErrorToast` / `expectServerError` |
+| D4 | Two frames per click (approach, outcome), enforced by types, as markoto |
+| D5 | Targets as CSS selectors and Playwright locators, both |
+| D6 | Hero frame kept |
+| D7 | `spawn` returns `{ flow, page, context }` and accepts `newContext` options (e.g. `storageState`) |
+| D8 | Address bar shows the path; ids normalised through configurable patterns (settles B10 option 1); the player adds a configured host |
+| D9 | Cursor as markoto; tap point for touch variants after 0.1 |
+| D10 | Preparation: options (`colorMode`, `hideSelectors`, `localStorage`, `initScripts`) and a `preparePage(page, ctx)` hook |
+| D11 | Fixed configurable delay (default 150 ms) + a `settle(page)` hook; named-wait helpers as an optional export |
+| D12 | Download viewers (PDF/text) are NOT part of flowreel; they stay app code |
+| D13 | "Try next" links kept, resolved through a link resolver the project supplies; the publisher checks targets exist |
+| Name | Owner, 2026-12-05 late: "Ich finde übrigens flowreel doch gut, lass uns den Namen nehmen": the name flowreel is final |
 
 ## How to read this
 
