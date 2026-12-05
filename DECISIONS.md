@@ -51,6 +51,12 @@ Answers given through the question tool; each closes the section of the same id.
 | B9 | One zod schema, generated JSON Schema, manifest `version: 3`; the player checks with a small hand-written guard |
 | B11 | Slug of the test title by default, an explicit id overrides; duplicate ids detected |
 | C1 | `.passed` sentinel file |
+| A2 | npm name `flowreel`, unscoped; the owner claims it with a manual `0.0.0` placeholder publish |
+| C2 + C3 | Failure signals are plugins: functions a project registers (given `page` and a `report()`), checked before every capture and at teardown. Two ship with flowreel and are on by default: uncaught page errors, and 5xx from the configured origins. Error toasts are NOT part of flowreel (owner: too specific); markoto writes its own signal. `console.error`, network errors, 4xx: not built in |
+| C4 | 5xx counts for a configured list of origins or URL patterns, default the baseURL |
+| C5 | Provider-outage skip kept; the error-code extractor is configurable |
+| C6 | With retries, the passing attempt's frames win; the variant directory is emptied per attempt; the summary names the flow as flaky |
+| C7 | A highlight or annotation target that is not found fails the flow; opt-out per call |
 | D1 | Both: `withFlow(baseTest, options)` and `test` from `flowreel/playwright` for `mergeTests` |
 
 ## How to read this
