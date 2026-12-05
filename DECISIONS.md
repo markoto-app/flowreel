@@ -30,6 +30,25 @@ docs.npmjs.com/cli/v11/commands/npm-trust, playwright.dev/docs/test-fixtures.
 - Nobody publishes to npm by hand; the agent does not publish at all.
 - The owner makes every design decision below.
 
+## Decided by the owner, round by round
+
+Answers given through the question tool; each closes the section of the same id.
+
+| Id | Decision (2026-12-05) |
+|---|---|
+| A1 | One package with subpath exports |
+| A3 | ESM only, compiled `dist` (+ `src` shipped) |
+| A5 | Peer `@playwright/test >=1.55 <2`; axe, vue, vitepress, nuxt optional peers |
+| A7 | Plain `tsc`, TypeScript 6.0.x |
+| A11 | `flowreel.config.ts` for shared paths and URL scheme + Playwright option fixtures per project |
+| B1 | Fixed default `flowreel-output/`, overridable, never committed, variant directory emptied at test start |
+| B2 | markoto's layout `<slug>/<locale>/<variant>/NN.webp`, variant names open |
+| B3 | flowreel stays neutral: the publisher writes a directory; git-friendly sync as a flag |
+| B9 | One zod schema, generated JSON Schema, manifest `version: 3`; the player checks with a small hand-written guard |
+| B11 | Slug of the test title by default, an explicit id overrides; duplicate ids detected |
+| C1 | `.passed` sentinel file |
+| D1 | Both: `withFlow(baseTest, options)` and `test` from `flowreel/playwright` for `mergeTests` |
+
 ## How to read this
 
 Each decision has: the question; what markoto does today; options with what
