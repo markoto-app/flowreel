@@ -70,6 +70,14 @@ Answers given through the question tool; each closes the section of the same id.
 | D11 | Fixed configurable delay (default 150 ms) + a `settle(page)` hook; named-wait helpers as an optional export |
 | D12 | Download viewers (PDF/text) are NOT part of flowreel; they stay app code |
 | D13 | "Try next" links kept, resolved through a link resolver the project supplies; the publisher checks targets exist |
+| E1 | Both: plain strings for single-locale projects; keys with a source-language default required when a project has several locales |
+| E2 | One directory of flat JSON per locale for the whole suite, `{name}` interpolation only |
+| E3 | Missing translation: source text + warning locally, failure under CI; a CLI command lists missing keys |
+| E4 | Player strings: built-in catalogs de/fr/it/en (rm later), overridable by prop, or the host's i18n through the Nuxt/VitePress integration |
+| F1 | axe opt-in per project, run on outcome frames |
+| F2 | Default tags `wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa`; include/exclude configurable |
+| F3 | Configurable; default: a violation fails the flow, allowlist entries carry a reason and an expiry date |
+| F4 | Results in `a11y.json` next to the manifest + Playwright attachment |
 | Name | Owner, 2026-12-05 late: "Ich finde übrigens flowreel doch gut, lass uns den Namen nehmen": the name flowreel is final |
 
 ## How to read this
