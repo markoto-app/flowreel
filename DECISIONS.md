@@ -80,6 +80,29 @@ Answers given through the question tool; each closes the section of the same id.
 | F4 | Results in `a11y.json` next to the manifest + Playwright attachment |
 | Name | Owner, 2026-12-05 late: "Ich finde übrigens flowreel doch gut, lass uns den Namen nehmen": the name flowreel is final |
 
+### Delegated (2026-12-05, late)
+
+The owner, after the rounds above: "Ich sehe, das fast all deine Vorschläge immer
+richtig sind, daher musst du mich ab jetzt nicht mehr fragen und kannst alle
+Entscheidungen selbst treffen". Every decision not listed above is therefore
+**decided as its section's Recommendation says**, by the lead on the owner's behalf,
+with these adjustments that follow from the owner's own answers:
+
+- **Nothing app-specific in flowreel** (his answers to C3 and D12). So: K2's fixture app
+  tests the failure-signal plugin mechanism with a custom signal the fixture registers
+  (no built-in toast detection anywhere); C3's `flowreel/nuxt` toast helper is dropped;
+  J2 ships no Nuxt UI specific code; M1 stays out.
+- **A10**: `sharp` is a regular dependency (B5 chose lossless WebP).
+- **B10**: configurable normalising patterns (as D8). **B8**: markoto's pixel rule and
+  numbers as defaults, used by the git-friendly sync. **B12**: base URL + fixed scheme,
+  plus an `index.json` per flow. **B13**: dedup per variant.
+- **K3/K6**: need the owner's npm account once (placeholder `0.0.0`, trusted publisher).
+  Until then PubliSearch consumes a packed tarball built by CI and attached to a GitHub
+  pre-release; nothing is published to npm by an agent.
+- **L1**: repository rules are listed for the owner; no agent changes settings.
+
+A later decision by the owner overrides any of these; record it in the table.
+
 ## How to read this
 
 Each decision has: the question; what markoto does today; options with what
