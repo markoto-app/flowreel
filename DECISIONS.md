@@ -44,6 +44,10 @@ Answers given through the question tool; each closes the section of the same id.
 | B1 | Fixed default `flowreel-output/`, overridable, never committed, variant directory emptied at test start |
 | B2 | markoto's layout `<slug>/<locale>/<variant>/NN.webp`, variant names open |
 | B3 | flowreel stays neutral: the publisher writes a directory; git-friendly sync as a flag |
+| B4 | Mirror of the latest green run; a failed variant keeps its last good output |
+| B5 | Lossless WebP by default, configurable |
+| B6 | markoto's sizes as the default (desktop 1280x800, mobile 390x720, 1x), configurable (owner's own wording; not the recommended "no defaults") |
+| B7 | Locale + free-form variant name; theme and form factor declared separately |
 | B9 | One zod schema, generated JSON Schema, manifest `version: 3`; the player checks with a small hand-written guard |
 | B11 | Slug of the test title by default, an explicit id overrides; duplicate ids detected |
 | C1 | `.passed` sentinel file |
