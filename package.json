@@ -18,7 +18,9 @@
     "flows"
   ],
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "*.css"
+  ],
   "engines": {
     "node": ">=22.14"
   },
@@ -38,6 +40,19 @@
       "types": "./dist/publish/index.d.ts",
       "default": "./dist/publish/index.js"
     },
+    "./player": {
+      "types": "./dist/player/index.d.ts",
+      "default": "./dist/player/index.js"
+    },
+    "./vue": {
+      "types": "./dist/vue/index.d.ts",
+      "default": "./dist/vue/index.js"
+    },
+    "./vue/style.css": "./dist/vue/style.css",
+    "./vitepress": {
+      "types": "./dist/vitepress/index.d.ts",
+      "default": "./dist/vitepress/index.js"
+    },
     "./manifest.schema.json": "./schema/manifest.schema.json",
     "./index.schema.json": "./schema/index.schema.json",
     "./package.json": "./package.json"
@@ -50,7 +65,7 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node scripts/copy-assets.mjs",
     "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
@@ -65,10 +80,18 @@
   },
   "peerDependencies": {
     "@axe-core/playwright": ">=4.10 <5",
-    "@playwright/test": ">=1.55 <2"
+    "@playwright/test": ">=1.55 <2",
+    "vue": ">=3.4 <4",
+    "vitepress": ">=1.6 <3"
   },
   "peerDependenciesMeta": {
     "@axe-core/playwright": {
+      "optional": true
+    },
+    "vue": {
+      "optional": true
+    },
+    "vitepress": {
       "optional": true
     }
   },
@@ -85,9 +108,11 @@
     "eslint": "10.16.0",
     "eslint-config-prettier": "10.1.9",
     "globals": "17.15.0",
+    "happy-dom": "21.0.4",
     "prettier": "3.10.2",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "vue": "3.5.47"
   }
 }
