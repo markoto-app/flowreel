@@ -1,0 +1,29 @@
+name: Bug report
+description: Something flowreel records, publishes or reports wrongly
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Smallest flow or config that shows it
+      render: ts
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: flowreel, @playwright/test, Node or Bun, OS
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: I removed personal data and secrets from screenshots, manifests and logs I attached.
+          required: true

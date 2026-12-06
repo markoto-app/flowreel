@@ -1,0 +1,11 @@
+flowreel
+Copyright LatentSpace Labs GmbH
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Portions of this product were extracted and generalised from markoto
+(https://github.com/markoto-app/markoto), commit
+df0aa694a16a3cd82e63332edb61d5360ccbbb0b (2026-11-30), where they are
+published under the Functional Source License 1.1 (ALv2 Future License).
+LatentSpace Labs GmbH, the copyright holder of that code, relicenses the
+extracted parts under the Apache License, Version 2.0 in this product.
