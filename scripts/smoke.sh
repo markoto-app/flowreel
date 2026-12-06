@@ -13,7 +13,7 @@ cp smoke/playwright.config.ts smoke/smoke.spec.ts smoke/flowreel.config.mjs "$di
 cd "$dir"
 cat > package.json <<JSON
 { "name": "smoke", "private": true, "type": "module",
-  "dependencies": { "flowreel": "file:$tarball", "@playwright/test": "$pw" } }
+  "dependencies": { "flowreel": "file:$tarball", "@playwright/test": "$pw", "vue": "^3.5.0" } }
 JSON
 if [ "$pm" = bun ]; then
   bun install
@@ -28,5 +28,8 @@ test -f flows-raw/press-the-button/en/light-desktop/.passed
 test -f flows-raw/press-the-button/en/light-desktop/01.webp
 "${run[@]}" flowreel publish --all
 test -f flows-published/press-the-button/index.json
+# Every browser-side entry resolves and loads from the installed package.
+node --input-type=module -e "const p = await import('flowreel/player'); const v = await import('flowreel/vue'); if (!p.resolveVariant || !v.FlowPlayer) process.exit(1)"
+test -f node_modules/flowreel/dist/vue/style.css
 echo "smoke ($pm, @playwright/test $pw): ok"
 cd "$repo"

@@ -4,16 +4,24 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       dev-dependencies:
         dependency-type: development
       dependencies:
         dependency-type: production
     open-pull-requests-limit: 5
+    ignore:
+      # TypeScript stays on 6.0.x until typescript-eslint supports 7 (DECISIONS.md, A7).
+      - dependency-name: typescript
+        versions: ['>=6.1']
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ['*']
