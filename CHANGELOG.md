@@ -17,3 +17,6 @@ the API. The manifest schema has its own version (currently 3).
   allowlist, duplicate flow-id detection.
 - Manifest schema v3 (zod) with generated JSON Schema; per-flow `index.json`.
 - Publisher and CLI: `flowreel publish`, `check`, `skipped`.
+- Player: framework-free core (`flowreel/player`), Vue 3 `<FlowPlayer>`
+  (`flowreel/vue`, default stylesheet with `--flowreel-*` properties) and
+  the VitePress integration (`flowreel/vitepress`).

@@ -30,7 +30,8 @@ npm install --save-dev https://github.com/markoto-app/flowreel/releases/download
 ```
 
 Peer dependency: `@playwright/test` `>=1.55 <2`. Optional:
-`@axe-core/playwright` (for the accessibility check). Node `>=22.14`; Bun works
+`@axe-core/playwright` (accessibility check), `vue` (player), `vitepress`
+(VitePress integration). Node `>=22.14`; Bun works
 as installer and to run the CLI. Recording is tested in Chromium.
 
 ## Quick start
@@ -229,18 +230,71 @@ schema; also exported as `flowreel/manifest.schema.json`) and the index
 `schema/index.schema.json`. Players fetch `<base>/<id>/index.json` and
 `<base>/<id>/<locale>/<variant>/manifest.json`.
 
+## The player (`flowreel/vue`, `flowreel/vitepress`, `flowreel/player`)
+
+`<FlowPlayer>` is a plain Vue 3 component (no Nuxt, no Tailwind), shipped as
+compiled JavaScript, light DOM, themed through `--flowreel-*` custom
+properties (`import 'flowreel/vue/style.css'`; override `--flowreel-bg`,
+`--flowreel-fg`, `--flowreel-muted`, `--flowreel-border`, `--flowreel-bar`,
+`--flowreel-accent`, `--flowreel-highlight`, `--flowreel-focus`,
+`--flowreel-radius`, `--flowreel-font`).
+
+```ts
+import { FlowPlayer } from 'flowreel/vue'
+// <FlowPlayer id="publish-a-widget" base="/flows" locale="de" host="zh.example.ch"
+//             :link-resolver="slug => routes[slug] ?? null" />
+```
+
+Props: `id`, `base` (default `/flows`), `locale`, `fallbackLocale`, `theme`
+(default: `prefers-color-scheme`), `form` (default: from the player's width,
+below 640 px mobile), `host` (address-bar host), `strings`, `linkResolver`,
+`syncUrl` (`?slide-<id>=N`, off by default), `lazy` (fetch when scrolled into
+view, default on), `autoplay` (ms per step; 0 = no autoplay, the default; never
+starts by itself, never under `prefers-reduced-motion`), `title`, `fetchJson`.
+It fetches `index.json`, picks the variant (exact; other theme; other form
+factor; both; then the fallback locale) and its manifest, and refuses unknown
+manifest versions with a placeholder (also shown when no frames were
+published; a default slot replaces its text).
+
+Keyboard and screen readers: a labelled focusable region; ← → between steps,
+Home/End, Space plays and pauses when autoplay is offered; the caption is a
+polite live region announcing "Step n of N"; frames are decorative because the
+caption carries the meaning; "Show all steps as a list" renders every step as
+an image described by its caption, readable without the slideshow and
+printable. Built-in strings: de, fr, it, en (others fall back to English),
+overridable per key.
+
+VitePress (`.vitepress/theme/index.ts`):
+
+```ts
+import DefaultTheme from 'vitepress/theme'
+import { enhanceAppWithFlowPlayer } from 'flowreel/vitepress'
+import 'flowreel/vue/style.css'
+
+export default {
+  extends: DefaultTheme,
+  enhanceApp({ app }) {
+    enhanceAppWithFlowPlayer(app, { base: '/flows', routes: { 'curate-your-pages': '/guide/curate' } })
+  }
+}
+```
+
+Then `<FlowPlayer id="publish-a-widget" />` in any page; the page language and
+VitePress's dark mode are passed in. `flowreel/player` holds the
+framework-free logic (variant resolution, loading, geometry, strings) for
+other renderers.
+
 ## Roadmap
 
 Not in this pre-release yet, in order:
 
-1. Framework-free player core and Vue 3 player (`flowreel/vue`): light DOM,
-   `--flowreel-*` custom properties, keyboard and screen-reader contract with
-   a "show all steps as a list" mode, lazy manifest fetch, variant resolution,
-   placeholder when frames are missing; built-in strings de/fr/it/en.
-2. `flowreel/vitepress` (component registration, locale and dark mode from
-   VitePress) and `flowreel/nuxt` (components, colour mode, i18n, links).
+1. `flowreel/nuxt` (component registration, `useColorMode`, `@nuxtjs/i18n`,
+   `NuxtLink`; Nuxt Content MDC name `flow`).
+2. A server-rendered first frame (static `<img>` for no-JS readers and SEO),
+   a custom element on top of `flowreel/player`, an `examples/vitepress` site
+   in CI.
 3. `publish --compare` summary of changed frames for pull requests, a static
-   review gallery, touch tap points on mobile variants.
+   review gallery, the landing-page strip, touch tap points on mobile variants.
 
 ## Licence
 

@@ -54,5 +54,11 @@ Outside the repository: the GitHub repository name, the npm package, the
 - `smoke/playwright.config.ts`
 - `smoke/smoke.spec.ts`
 - `src/name.ts`: the runtime source: package/CLI name, config base name, output dir, mask attribute, window/global prefix, env prefix, CSS prefix
+- `src/player/index.ts`: import path in a comment
+- `src/vitepress/index.ts`: import paths in the usage comment
+- `src/vue/index.ts`: import path in a comment
+- `src/vue/style.css`: `.flowreel-*` classes (from `NAME` in FlowPlayer.ts) and `--flowreel-*` custom properties (CSS prefix)
 - `test/guard.test.ts`
+- `test/vitepress.test.ts`: class selectors
+- `test/vue-player.test.ts`: class selectors
 - `tsconfig.json`: path mapping of the self-imports
