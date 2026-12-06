@@ -10,7 +10,49 @@ import { sampleManifest } from './samples.js'
 
 const lang = ref('de-CH')
 const isDark = ref(true)
-const useData = () => ({ lang, isDark })
+const page = ref({ title: 'Ein Dokument teilen' })
+const useData = () => ({ lang, isDark, page })
+
+const index = {
+  version: 1,
+  slug: 'share',
+  title: 'Share',
+  variants: [{ locale: 'de', variant: 'light-desktop', theme: 'light', form: 'desktop' }]
+}
+const fetchSample = (url: string): Promise<unknown> =>
+  Promise.resolve(url.endsWith('index.json') ? index : sampleManifest())
+
+async function mountPlayer(
+  options: Omit<Parameters<typeof enhanceAppWithFlowPlayer>[1], 'useData'>,
+  props: Record<string, unknown> = {}
+): Promise<{ el: HTMLElement; unmount: () => void }> {
+  const el = document.createElement('div')
+  document.body.appendChild(el)
+  const app = createApp({
+    render: () =>
+      h(app.component('FlowPlayer') as never, {
+        id: 'share',
+        lazy: false,
+        form: 'desktop',
+        fetchJson: fetchSample,
+        ...props
+      })
+  })
+  enhanceAppWithFlowPlayer(app, { useData, ...options })
+  app.mount(el)
+  for (let i = 0; i < 5; i++) {
+    await Promise.resolve()
+    await nextTick()
+  }
+  return {
+    el,
+    unmount: () => {
+      app.unmount()
+    }
+  }
+}
+const labelOf = (el: HTMLElement): string | null =>
+  el.querySelector('.flowreel-player')?.getAttribute('aria-label') ?? null
 
 describe('enhanceAppWithFlowPlayer', () => {
   it("registers FlowPlayer with the page's language, dark mode and routes", async () => {
@@ -59,6 +101,20 @@ describe('enhanceAppWithFlowPlayer', () => {
     expect(el.querySelector('.flowreel-next')?.getAttribute('href')).toBe('/de-CH/guide/comment')
     expect(resolved.at(-1)).toEqual(['comment', 'de-CH'])
     app.unmount()
+  })
+
+  it("names the player after the page's title by default, overridable per embed and by option", async () => {
+    const byPage = await mountPlayer({})
+    expect(byPage.el.querySelector('.flowreel-controls')).not.toBeNull()
+    expect(labelOf(byPage.el)).toBe('Ein Dokument teilen')
+    byPage.unmount()
+    const perEmbed = await mountPlayer({}, { title: 'Teilen, Schritt für Schritt' })
+    expect(labelOf(perEmbed.el)).toBe('Teilen, Schritt für Schritt')
+    perEmbed.unmount()
+    // `title: 'flow'`: the manifest's (localised) flow title.
+    const byFlow = await mountPlayer({ title: 'flow' })
+    expect(labelOf(byFlow.el)).toBe('Share a document')
+    byFlow.unmount()
   })
 
   it('refuses to register without useData', () => {

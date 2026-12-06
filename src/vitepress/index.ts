@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: LatentSpace Labs GmbH
 
 // `flowreel/vitepress`: registers <FlowPlayer> in a VitePress theme, with the
-// page's language and VitePress's dark mode passed in. In
+// page's language, its title and VitePress's dark mode passed in. In
 // `.vitepress/theme/index.ts`:
 //
 //   import DefaultTheme from 'vitepress/theme'
@@ -33,6 +33,8 @@ import { FlowPlayer } from '../vue/FlowPlayer.js'
 export interface VitePressData {
   lang: Readonly<Ref<string>>
   isDark: Readonly<Ref<boolean>>
+  /** The page; its `title` names the player (the `title` option). */
+  page: Readonly<Ref<{ title: string }>>
 }
 
 export interface VitePressFlowOptions {
@@ -50,6 +52,12 @@ export interface VitePressFlowOptions {
   routes?: Record<string, string> | ((slug: string, locale: string) => string | null)
   /** Overrides of the built-in player strings, per language (`de`, `fr`, …) or for all. */
   strings?: Partial<PlayerStrings> | Record<string, Partial<PlayerStrings>>
+  /**
+   * The player's accessible name (and its placeholder's title): `page` (default)
+   * the page's title from `useData`; `flow` the manifest's flow title, in the
+   * frames' locale. A `title` attribute on one embed wins over both.
+   */
+  title?: 'page' | 'flow'
   /** Component name to register (default `FlowPlayer`). */
   name?: string
 }
@@ -58,7 +66,7 @@ const isPerLanguage = (s: VitePressFlowOptions['strings']): s is Record<string, 
   s !== undefined && Object.values(s).every(v => typeof v === 'object')
 
 /**
- * A component wrapping FlowPlayer with VitePress's language and dark mode. The
+ * A component wrapping FlowPlayer with VitePress's language, page title and dark mode. The
  * page's `lang` (`de-CH`) is the player's locale; frames published as `de`
  * serve it (exact match, then the primary language subtag, then `fallbackLocale`).
  */
@@ -75,11 +83,12 @@ export function createVitePressFlowPlayer(options: VitePressFlowOptions): Compon
     name: 'VitePressFlowPlayer',
     inheritAttrs: false,
     setup(_props, { attrs, slots }) {
-      const { lang, isDark } = options.useData()
+      const { lang, isDark, page } = options.useData()
       return () => {
         const locale = lang.value || 'en'
         const language = (locale.split(/[-_]/)[0] ?? locale).toLowerCase()
         const strings = isPerLanguage(options.strings) ? options.strings[language] : options.strings
+        const pageTitle = (options.title ?? 'page') === 'page' ? page.value.title : ''
         // FlowPlayer's props are typed; `attrs` passes the page's own (id, title, …) through unchecked.
         return h(
           FlowPlayer as Component,
@@ -92,6 +101,7 @@ export function createVitePressFlowPlayer(options: VitePressFlowOptions): Compon
             ...(options.fallbackLocale ? { fallbackLocale: options.fallbackLocale } : {}),
             ...(options.formBreakpoint ? { formBreakpoint: options.formBreakpoint } : {}),
             ...(strings ? { strings } : {}),
+            ...(pageTitle ? { title: pageTitle } : {}),
             ...attrs
           },
           slots
