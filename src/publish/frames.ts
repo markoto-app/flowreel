@@ -4,6 +4,8 @@
 // Copying a passed variant into the published directory, in two modes:
 //
 // - mirror (default): the published variant becomes an exact copy of the run.
+//   A frame whose bytes are identical (same content hash) is left alone and
+//   counted as unchanged, so a republish of the same run rewrites nothing.
 // - git-friendly: for frames committed to git. The browser never paints two
 //   runs byte for byte alike (anti-aliasing, a pulsing dot, a shimmer), and a
 //   lossless WebP of a frame that looks the same still gets new bytes, so
@@ -11,6 +13,7 @@
 //   replaces the published one only when it looks different, and a manifest
 //   is rewritten only when it changed beyond the run's random ids.
 
+import { createHash } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import sharp from 'sharp'
@@ -85,6 +88,9 @@ export function manifestKey(text: string, patterns: readonly IdPattern[]): strin
 }
 
 export interface SyncStats {
+  /** Frames whose published bytes are identical to the run's (same content hash); not rewritten. */
+  unchanged: number
+  /** Git-friendly only: frames with new bytes that look the same; the published bytes stay. */
   kept: number
   replaced: number
   added: number
@@ -93,9 +99,17 @@ export interface SyncStats {
   manifestsWritten: number
 }
 
-export const emptyStats = (): SyncStats => ({ kept: 0, replaced: 0, added: 0, removed: 0, manifestsWritten: 0 })
+export const emptyStats = (): SyncStats => ({
+  unchanged: 0,
+  kept: 0,
+  replaced: 0,
+  added: 0,
+  removed: 0,
+  manifestsWritten: 0
+})
 
 export function addStats(into: SyncStats, from: SyncStats): void {
+  into.unchanged += from.unchanged
   into.kept += from.kept
   into.replaced += from.replaced
   into.added += from.added
@@ -115,6 +129,13 @@ async function listFiles(dir: string): Promise<string[]> {
   )
 }
 
+/** SHA-256 of a file's bytes. */
+export async function contentHash(file: string): Promise<string> {
+  return createHash('sha256')
+    .update(await fs.readFile(file))
+    .digest('hex')
+}
+
 export interface SyncOptions {
   gitFriendly: boolean
   tolerance?: FrameTolerance
@@ -123,7 +144,7 @@ export interface SyncOptions {
 
 /**
  * Make `dstDir` show what `srcDir` shows: new frames added, frames the run no
- * longer has removed; changed frames replaced (git-friendly: only visibly
+ * longer has removed, byte-identical frames left alone; changed frames replaced (git-friendly: only visibly
  * changed ones, the rest keep their published bytes); data files rewritten
  * when they changed (git-friendly: beyond the run's random ids).
  */
@@ -142,6 +163,8 @@ export async function syncVariant(srcDir: string, dstDir: string, options: SyncO
     if (!dstFiles.includes(name)) {
       await fs.copyFile(src, dst)
       stats.added++
+    } else if ((await contentHash(src)) === (await contentHash(dst))) {
+      stats.unchanged++
     } else if (!options.gitFriendly || (await framesDiffer(src, dst, tolerance))) {
       await fs.copyFile(src, dst)
       stats.replaced++

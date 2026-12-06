@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: LatentSpace Labs GmbH
 // Ported from markoto (tests/unit/platform/flowShots.test.ts).
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import sharp, { type WebpOptions } from 'sharp'
@@ -150,7 +150,7 @@ describe('syncVariant', () => {
 
     const stats = await syncVariant(src, dst, { gitFriendly: true, idPatterns: MARKOTO_IDS })
 
-    expect(stats).toEqual({ kept: 1, replaced: 1, added: 1, removed: 1, manifestsWritten: 0 })
+    expect(stats).toEqual({ unchanged: 0, kept: 1, replaced: 1, added: 1, removed: 1, manifestsWritten: 0 })
     expect(await readFile(path.join(dst, '01.webp'))).toEqual(committed01)
     expect(await readFile(path.join(dst, '02.webp'))).toEqual(await readFile(path.join(src, '02.webp')))
     expect((await readdir(dst)).sort()).toEqual(['01.webp', '02.webp', '04.webp', 'manifest.json'])
@@ -169,10 +169,33 @@ describe('syncVariant', () => {
 
     const stats = await syncVariant(src, dst, { gitFriendly: false })
 
-    expect(stats).toEqual({ kept: 0, replaced: 2, added: 1, removed: 1, manifestsWritten: 1 })
+    expect(stats).toEqual({ unchanged: 0, kept: 0, replaced: 2, added: 1, removed: 1, manifestsWritten: 1 })
     for (const name of ['01.webp', '02.webp', '04.webp', 'manifest.json']) {
       expect(await readFile(path.join(dst, name))).toEqual(await readFile(path.join(src, name)))
     }
     expect((await readdir(dst)).sort()).toEqual(['01.webp', '02.webp', '04.webp', 'manifest.json'])
+  })
+
+  it('byte-identical frames are unchanged and not rewritten, in both modes', async () => {
+    const src = path.join(dir, 'src')
+    const dst = path.join(dir, 'dst')
+    await writeVariants(src, dst)
+    expect(await syncVariant(src, dst, { gitFriendly: false })).toMatchObject({ replaced: 2, added: 1 })
+    // Mark the published files with an old timestamp: a rewrite would move it.
+    const old = new Date('2020-01-01T00:00:00Z')
+    for (const name of await readdir(dst)) await utimes(path.join(dst, name), old, old)
+
+    for (const gitFriendly of [false, true]) {
+      const stats = await syncVariant(src, dst, { gitFriendly, idPatterns: MARKOTO_IDS })
+      expect(stats, `gitFriendly ${String(gitFriendly)}`).toEqual({
+        unchanged: 3,
+        kept: 0,
+        replaced: 0,
+        added: 0,
+        removed: 0,
+        manifestsWritten: 0
+      })
+      for (const name of await readdir(dst)) expect((await stat(path.join(dst, name))).mtime).toEqual(old)
+    }
   })
 })

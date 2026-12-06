@@ -208,14 +208,18 @@ ok(
   `only embedded flows are published: ${readdirSync(published)}`
 )
 const index = parseFlowIndex(readJson(path.join(published, slug, 'index.json')))
-ok(index.variants.length === 4 && index.title === 'Open the details page', 'index.json lists the variants')
+// The index takes the title of the first variant in sort order (de, translated through the catalog).
+ok(
+  index.variants.length === 4 && index.title === 'Die Detailseite öffnen',
+  `index.json lists the variants (${index.title})`
+)
 ok(!existsSync(path.join(published, slug, 'en', 'light-desktop', '.passed')), 'sentinel not published')
 const second = run('publish', '--json', path.join(here, '.test-results', 'publish-2.json'))
 ok(second.status === 0, 'second publish')
 const stats = readJson(path.join(here, '.test-results', 'publish-2.json')).frames
 ok(
-  stats.replaced === 0 && stats.added === 0 && stats.kept > 0 && stats.manifestsWritten === 0,
-  `git-friendly republish keeps everything: ${JSON.stringify(stats)}`
+  stats.replaced === 0 && stats.added === 0 && stats.kept === 0 && stats.unchanged > 0 && stats.manifestsWritten === 0,
+  `republishing the same run leaves every file unchanged: ${JSON.stringify(stats)}`
 )
 const checked = run('check', '--strict')
 ok(checked.status === 0, `check exit ${checked.status}\n${checked.stdout}`)

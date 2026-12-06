@@ -109,6 +109,14 @@ describe('publish', () => {
     })
   })
 
+  it('republishing an identical run reports every frame unchanged, not replaced', async () => {
+    await variant({ slug: 'share' })
+    expect((await publish(config())).frames).toMatchObject({ added: 1, replaced: 0, unchanged: 0 })
+    const again = await publish(config())
+    expect(again.frames).toEqual({ unchanged: 1, kept: 0, replaced: 0, added: 0, removed: 0, manifestsWritten: 0 })
+    expect(publishSummaryMarkdown(again)).toMatch(/\| unchanged \(identical bytes, not rewritten\) \| 1 \|/)
+  })
+
   it('keeps the last good output of a variant that did not pass', async () => {
     await variant({ slug: 'share' })
     await publish(config())
