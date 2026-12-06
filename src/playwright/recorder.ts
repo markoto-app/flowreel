@@ -211,6 +211,22 @@ export async function recordFlow(
     }
   })
 
+  // What a frame's address bar stores; a strict display-host miss (or a
+  // displayHosts function that throws) fails the flow, naming the config file.
+  const addressOf = (url: string): { host: string | null; path: string } => {
+    try {
+      return frameAddress(url, {
+        queryAllowlist: config.queryAllowlist,
+        idPatterns: config.idPatterns,
+        displayHosts: config.displayHosts,
+        strictHosts: config.displayHostsStrict
+      })
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      throw new Error(`[flow] ${id}: ${message} (config: ${config.file ?? 'none'})`, { cause: error })
+    }
+  }
+
   // Failure signals of every actor land here.
   const signals: Signal[] = []
   const pending: Promise<unknown>[] = []
@@ -415,14 +431,7 @@ export async function recordFlow(
       await settle()
       await assertNoUnexpectedSignals()
       const cursor = opts.cursor !== undefined ? opts.cursor : await readCursor(opts.formSnap ?? false)
-      const address =
-        opts.addressBar !== undefined
-          ? { host: null, path: opts.addressBar }
-          : frameAddress(page.url(), {
-              queryAllowlist: config.queryAllowlist,
-              idPatterns: config.idPatterns,
-              displayHosts: config.displayHosts
-            })
+      const address = opts.addressBar !== undefined ? { host: null, path: opts.addressBar } : addressOf(page.url())
       const shotPath = address.path
       const where = { path: shotPath, ...(address.host ? { host: address.host } : {}) }
       const highlights = mode === 'outcome' ? await resolveHighlights(opts.highlights) : undefined

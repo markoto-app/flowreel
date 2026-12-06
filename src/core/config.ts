@@ -77,9 +77,16 @@ export interface Config {
   /**
    * The host each frame's address bar shows, by recorded host (`127.0.0.1:4173`
    * or `localhost`): a map or a function (null hides the host). Default: the
-   * recorded host as is.
+   * recorded host as is. `publish` and `check` load this file too, without the
+   * recording's environment: when hosts come from environment variables, use a
+   * function that reads them when called.
    */
   displayHosts?: DisplayHosts
+  /**
+   * Fail the recording on a host `displayHosts` does not map (default false:
+   * it shows as recorded). Keeps test addresses out of published frames.
+   */
+  displayHostsStrict?: boolean
   /** Query parameters the address bar keeps (default none). */
   queryAllowlist?: string[]
   /** URL base the published directory is served under (documentation for players; default `/flows`). */
@@ -99,6 +106,7 @@ export interface ResolvedConfig {
   captions: (Omit<CaptionsConfig, 'titleKey'> & { titleKey: string | null }) | null
   idPatterns: IdPattern[]
   displayHosts: DisplayHosts | undefined
+  displayHostsStrict: boolean
   queryAllowlist: string[]
   baseUrl: string
   docs: (Required<Omit<DocsConfig, 'route'>> & { route: (relPath: string) => string }) | null
@@ -167,6 +175,7 @@ export function resolveConfig(config: Config, root: string, file: string | null 
     captions,
     idPatterns: config.idPatterns ?? [],
     displayHosts: config.displayHosts,
+    displayHostsStrict: config.displayHostsStrict ?? false,
     queryAllowlist: config.queryAllowlist ?? [],
     baseUrl: config.baseUrl ?? '/flows',
     docs,

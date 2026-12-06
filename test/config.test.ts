@@ -46,4 +46,9 @@ describe('config', () => {
       await rm(dir, { recursive: true, force: true })
     }
   })
+
+  it('displayHostsStrict defaults to off', () => {
+    expect(resolveConfig({}, '/r').displayHostsStrict).toBe(false)
+    expect(resolveConfig({ displayHostsStrict: true }, '/r').displayHostsStrict).toBe(true)
+  })
 })

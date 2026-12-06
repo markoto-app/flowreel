@@ -52,6 +52,22 @@ describe('frameAddress', () => {
     expect(frameAddress('http://shown.localhost/x', { displayHosts }).host).toBe('shown.localhost')
   })
 
+  it('strict: an unmapped host fails with a message naming it, a mapped or hidden one passes', () => {
+    const displayHosts = { '127.0.0.1:4173': 'app.example' }
+    expect(frameAddress('http://127.0.0.1:4173/', { displayHosts, strictHosts: true }).host).toBe('app.example')
+    expect(() => frameAddress('http://127.0.0.1:9999/x', { displayHosts, strictHosts: true })).toThrow(
+      /no display host for "127\.0\.0\.1:9999".*displayHostsStrict/
+    )
+    const fn = (host: string) => (host === 'hidden.localhost' ? null : undefined)
+    expect(frameAddress('http://hidden.localhost/', { displayHosts: fn, strictHosts: true }).host).toBeNull()
+    expect(() => frameAddress('http://other.localhost/', { displayHosts: fn, strictHosts: true })).toThrow(
+      /other\.localhost/
+    )
+    expect(() => frameAddress('http://127.0.0.1:1/', { strictHosts: true })).toThrow(/no display host/)
+    // Pages without a host (about:blank) have nothing to map.
+    expect(frameAddress('about:blank', { strictHosts: true })).toEqual({ host: null, path: '/' })
+  })
+
   it('has no host for non-http pages', () => {
     expect(frameAddress('about:blank')).toEqual({ host: null, path: '/' })
   })
