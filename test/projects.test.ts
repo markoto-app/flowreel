@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: LatentSpace Labs GmbH
-import { describe, expect, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
 import { defineSignal, flowProjects } from '../src/playwright/index.js'
 
 const variants = [{ theme: 'light', form: 'desktop' }] as const
@@ -44,5 +44,31 @@ describe('flowProjects', () => {
 
   it('an explicit use.locale wins over the default browser locale', () => {
     expect(flowProjects({ locales: ['de'], variants, use: { locale: 'de-AT' } })[0]?.use?.locale).toBe('de-AT')
+  })
+
+  // Type-level (checked by `npm run typecheck`): a readonly tuple of locales,
+  // callbacks typed with its literal locales.
+  it('accepts a readonly locales tuple and hands callbacks the literal locale type', () => {
+    const LOCALES = ['de', 'fr'] as const
+    const seen: string[] = []
+    const projects = flowProjects({
+      locales: LOCALES,
+      variants,
+      browserLocale: locale => {
+        expectTypeOf(locale).toEqualTypeOf<'de' | 'fr'>()
+        return `${locale}-CH`
+      },
+      perLocale: locale => {
+        expectTypeOf(locale).toEqualTypeOf<'de' | 'fr'>()
+        seen.push(locale)
+        return {}
+      }
+    })
+    expect(projects.map(p => p.use?.locale)).toEqual(['de-CH', 'fr-CH'])
+    expect(seen).toEqual(['de', 'fr'])
+    const byMap = flowProjects({ locales: LOCALES, variants, browserLocale: { de: 'de-CH' } })
+    expect(byMap.map(p => p.use?.locale)).toEqual(['de-CH', 'fr'])
+    // @ts-expect-error: a browser locale for a locale the suite does not record
+    flowProjects({ locales: LOCALES, variants, browserLocale: { it: 'it-CH' } })
   })
 })

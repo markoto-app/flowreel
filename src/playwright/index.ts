@@ -93,8 +93,10 @@ export const DEFAULT_VARIANTS: readonly ProjectVariant[] = [
 /** Extra `use` of the generated projects; its `flowOptions` are merged under each project's own. */
 export type FlowProjectUse = Partial<PlaywrightTestOptions> & Partial<FlowProjectOptions>
 
-export interface FlowProjectsOptions {
-  locales: string[]
+/** Options of `flowProjects`, generic over the suite's locales (`L`, inferred from `locales`). */
+export interface FlowProjectsOptions<L extends string = string> {
+  /** The suite's locales; a readonly tuple (`['de', 'fr'] as const`) types the callbacks with its literals. */
+  locales: readonly L[]
   /** Default: the four of DEFAULT_VARIANTS. */
   variants?: readonly ProjectVariant[]
   /** Override the viewport per form factor. */
@@ -106,7 +108,7 @@ export interface FlowProjectsOptions {
    * `Accept-Language` say) of each suite locale: a map or a function. Default:
    * the suite locale itself (`de` records with a `de` browser).
    */
-  browserLocale?: Readonly<Record<string, string>> | ((locale: string) => string)
+  browserLocale?: Readonly<Partial<Record<L, string>>> | ((locale: L) => string)
   /** `prefers-reduced-motion` of every project (`use.reducedMotion`); Playwright's default when unset. */
   reducedMotion?: 'reduce' | 'no-preference'
   /** Extra `use` for every project; its `flowOptions` are merged under each project's own. */
@@ -116,12 +118,12 @@ export interface FlowProjectsOptions {
    * locale's strings), applied over `use`. Its `flowOptions` are merged key by
    * key over the shared ones, except `signals`, which are appended.
    */
-  perLocale?: (locale: string) => FlowProjectUse
+  perLocale?: (locale: L) => FlowProjectUse
   /** Extra project settings (testDir, testMatch, ...) for every project. */
   project?: Omit<FlowProject, 'name' | 'use'>
 }
 
-const browserLocaleOf = (options: FlowProjectsOptions, locale: string): string => {
+const browserLocaleOf = <L extends string>(options: FlowProjectsOptions<L>, locale: L): string => {
   const map = options.browserLocale
   if (!map) return locale
   return typeof map === 'function' ? map(locale) : (map[locale] ?? locale)
@@ -135,7 +137,7 @@ const browserLocaleOf = (options: FlowProjectsOptions, locale: string): string =
  * `reducedMotion`, `use`, `perLocale(locale)`, then what the variant sets
  * (viewport, scale, touch, colour scheme, the variant's `flowOptions` identity).
  */
-export function flowProjects(options: FlowProjectsOptions): FlowProject[] {
+export function flowProjects<const L extends string>(options: FlowProjectsOptions<L>): FlowProject[] {
   const viewports = { ...DEFAULT_VIEWPORTS, ...options.viewports }
   const { flowOptions: shared, ...use } = options.use ?? {}
   const projects: FlowProject[] = []
