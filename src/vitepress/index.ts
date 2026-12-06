@@ -6,31 +6,48 @@
 // `.vitepress/theme/index.ts`:
 //
 //   import DefaultTheme from 'vitepress/theme'
+//   import { useData } from 'vitepress'
 //   import { enhanceAppWithFlowPlayer } from 'flowreel/vitepress'
 //   import 'flowreel/vue/style.css'
 //   export default {
 //     extends: DefaultTheme,
 //     enhanceApp({ app }) {
-//       enhanceAppWithFlowPlayer(app, { base: '/flows', routes: { 'save-a-form': '/guide/saving' } })
+//       enhanceAppWithFlowPlayer(app, { useData, base: '/flows', routes: { 'save-a-form': '/guide/saving' } })
 //     }
 //   }
 //
 // and in Markdown: <FlowPlayer id="save-a-form" />
+//
+// The theme hands `useData` in instead of this module importing `vitepress`:
+// VitePress's server build loads dependencies from node_modules with Node,
+// where the `vitepress` import resolves to VitePress's Node API, which has no
+// `useData`. Without a `vitepress` import the module loads anywhere and the
+// site needs no `vite.ssr.noExternal` entry (test/vitepress.test.ts holds the
+// import graph to `vue` alone).
 
-import { useData } from 'vitepress'
-import { defineComponent, h, type App, type Component } from 'vue'
+import { defineComponent, h, type App, type Component, type Ref } from 'vue'
 import type { PlayerStrings } from '../player/core.js'
 import { FlowPlayer } from '../vue/FlowPlayer.js'
 
+/** The part of VitePress's `useData()` the player reads. */
+export interface VitePressData {
+  lang: Readonly<Ref<string>>
+  isDark: Readonly<Ref<boolean>>
+}
+
 export interface VitePressFlowOptions {
+  /** VitePress's `useData` (`import { useData } from 'vitepress'` in the theme). */
+  useData: () => VitePressData
   /** URL base of the published flows (default `/flows`). */
   base?: string
-  /** Host label of the fake address bar. */
+  /** Host of the address bar for frames that recorded none (frames carry their own host since 0.1.0-next.1). */
   host?: string
   /** Locale used when the page's language has no frames. */
   fallbackLocale?: string
-  /** "Try next" targets: flow id → page route; or a function. */
-  routes?: Record<string, string> | ((slug: string) => string | null)
+  /** Viewport width (CSS px) from which desktop frames are chosen (default 640). */
+  formBreakpoint?: number
+  /** "Try next" targets: flow id → page route; or a function of the flow id and the page's language (`lang`, e.g. `de-CH`). */
+  routes?: Record<string, string> | ((slug: string, locale: string) => string | null)
   /** Overrides of the built-in player strings, per language (`de`, `fr`, …) or for all. */
   strings?: Partial<PlayerStrings> | Record<string, Partial<PlayerStrings>>
   /** Component name to register (default `FlowPlayer`). */
@@ -40,21 +57,28 @@ export interface VitePressFlowOptions {
 const isPerLanguage = (s: VitePressFlowOptions['strings']): s is Record<string, Partial<PlayerStrings>> =>
   s !== undefined && Object.values(s).every(v => typeof v === 'object')
 
-/** A component wrapping FlowPlayer with VitePress's language and dark mode. */
-export function createVitePressFlowPlayer(options: VitePressFlowOptions = {}): Component {
-  const resolve = (slug: string): string | null => {
+/**
+ * A component wrapping FlowPlayer with VitePress's language and dark mode. The
+ * page's `lang` (`de-CH`) is the player's locale; frames published as `de`
+ * serve it (exact match, then the primary language subtag, then `fallbackLocale`).
+ */
+export function createVitePressFlowPlayer(options: VitePressFlowOptions): Component {
+  if (typeof options.useData !== 'function') {
+    throw new TypeError("flowreel/vitepress: pass VitePress's useData (import { useData } from 'vitepress')")
+  }
+  const resolve = (slug: string, locale: string): string | null => {
     const routes = options.routes
     if (!routes) return null
-    return typeof routes === 'function' ? routes(slug) : (routes[slug] ?? null)
+    return typeof routes === 'function' ? routes(slug, locale) : (routes[slug] ?? null)
   }
   return defineComponent({
     name: 'VitePressFlowPlayer',
     inheritAttrs: false,
     setup(_props, { attrs, slots }) {
-      const { lang, isDark } = useData()
+      const { lang, isDark } = options.useData()
       return () => {
         const locale = lang.value || 'en'
-        const language = locale.split('-')[0] ?? locale
+        const language = (locale.split(/[-_]/)[0] ?? locale).toLowerCase()
         const strings = isPerLanguage(options.strings) ? options.strings[language] : options.strings
         // FlowPlayer's props are typed; `attrs` passes the page's own (id, title, …) through unchecked.
         return h(
@@ -66,6 +90,7 @@ export function createVitePressFlowPlayer(options: VitePressFlowOptions = {}): C
             theme: isDark.value ? 'dark' : 'light',
             linkResolver: resolve,
             ...(options.fallbackLocale ? { fallbackLocale: options.fallbackLocale } : {}),
+            ...(options.formBreakpoint ? { formBreakpoint: options.formBreakpoint } : {}),
             ...(strings ? { strings } : {}),
             ...attrs
           },
@@ -77,6 +102,6 @@ export function createVitePressFlowPlayer(options: VitePressFlowOptions = {}): C
 }
 
 /** Register the player for every page of the site. */
-export function enhanceAppWithFlowPlayer(app: App, options: VitePressFlowOptions = {}): void {
+export function enhanceAppWithFlowPlayer(app: App, options: VitePressFlowOptions): void {
   app.component(options.name ?? 'FlowPlayer', createVitePressFlowPlayer(options))
 }

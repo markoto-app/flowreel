@@ -16,7 +16,9 @@ export default defineConfig(
       'selftest/.published/**',
       'test-results/**',
       'playwright-report/**',
-      'schema/**'
+      'schema/**',
+      // Built only inside the packed-tarball smoke project, where VitePress is installed.
+      'smoke/vitepress/**'
     ]
   },
   js.configs.recommended,

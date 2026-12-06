@@ -105,6 +105,7 @@ jobs:
           - pm: npm
             playwright: 1.65.2
             os: ubuntu-latest
+            vitepress: 1.6.4
           - pm: bun
             playwright: 1.65.2
             os: ubuntu-latest
@@ -131,4 +132,5 @@ jobs:
           PM: ${{ matrix.pm }}
           PLAYWRIGHT: ${{ matrix.playwright }}
           SMOKE_INSTALL_BROWSERS: '1'
+          SMOKE_VITEPRESS: ${{ matrix.vitepress }}
         run: bash scripts/smoke.sh "$PM" "$RUNNER_TEMP"/flowreel-*.tgz "$PLAYWRIGHT"

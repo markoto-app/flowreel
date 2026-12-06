@@ -54,6 +54,7 @@ Outside the repository: the GitHub repository name, the npm package, the
 - `smoke/flowreel.config.mjs`: file name (config base name)
 - `smoke/playwright.config.ts`
 - `smoke/smoke.spec.ts`
+- `smoke/vitepress/.vitepress/theme/index.ts`: imports and the stylesheet path
 - `src/name.ts`: the runtime source: package/CLI name, config base name, output dir, mask attribute, window/global prefix, env prefix, CSS prefix
 - `src/player/index.ts`: import path in a comment
 - `src/vitepress/index.ts`: import paths in the usage comment
