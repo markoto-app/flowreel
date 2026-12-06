@@ -25,7 +25,7 @@ Until the first npm release, install the tarball attached to a
 [GitHub pre-release](https://github.com/markoto-app/flowreel/releases):
 
 ```bash
-npm install --save-dev https://github.com/markoto-app/flowreel/releases/download/v0.1.0-next.0/flowreel-0.1.0-next.0.tgz
+npm install --save-dev https://github.com/markoto-app/flowreel/releases/download/v0.1.0-next.1/flowreel-0.1.0-next.1.tgz
 # or: bun add -d <same URL>
 ```
 
@@ -46,9 +46,11 @@ export default defineConfig({
   locales: ['de', 'fr'], // several locales: captions must be keys
   captions: { dir: 'e2e/captions', sourceLocale: 'de' }, // e2e/captions/fr.json
   queryAllowlist: ['tab'], // query parameters the address bar may show (default none)
-  idPatterns: [{ pattern: /\/w\/[a-z0-9]{8}/g, replacement: '/w/<id>' }],
+  idPatterns: [{ pattern: /\/w\/[a-z0-9]{8}/g, replacement: '/w/<id>' }], // applied to the stored path
+  displayHosts: { '127.0.0.1:3000': 'app.example.com' }, // address-bar host per recorded host
   docs: { dir: 'docs', routePrefix: '/' }, // where pages embed flows
   publish: { dir: 'docs/public/flows' }
+  // suite: 'console', // only when several suites publish into one directory (see the publisher)
 })
 ```
 
@@ -68,10 +70,23 @@ export default defineConfig<FlowProjectOptions>({
       { theme: 'light', form: 'desktop' },
       { theme: 'light', form: 'mobile' }
     ],
-    use: { flowOptions: { colorMode: { storageKey: 'nuxt-color-mode' }, hideSelectors: ['#nuxt-devtools-container'] } }
+    browserLocale: { de: 'de-CH', fr: 'fr-CH' }, // use.locale per locale (default: the locale itself)
+    reducedMotion: 'reduce', // use.reducedMotion of every project (optional)
+    use: {
+      timezoneId: 'Europe/Zurich',
+      flowOptions: { colorMode: { storageKey: 'nuxt-color-mode' }, hideSelectors: ['#nuxt-devtools-container'] }
+    },
+    // per-locale `use`, over the shared one; its flowOptions.signals are appended
+    perLocale: locale => ({ flowOptions: { signals: [errorToastFor(locale)] } }) // a plugin of yours
   })
 })
 ```
+
+Each project is named `<locale>-<variant>` and records with its own browser
+locale (`navigator.language`, `Accept-Language`). Precedence, lowest first:
+`browserLocale` and `reducedMotion`, `use`, `perLocale(locale)`, then what the
+variant sets (viewport, scale, touch, colour scheme). Viewports are defaults:
+`viewports: { desktop: { width, height } }` overrides them.
 
 A fixture file, if you have your own `test` (otherwise import `test` from
 `flowreel/playwright`, or `mergeTests(appTest, test)`):
@@ -158,17 +173,36 @@ deduplicated per variant.
 
 `locale`, `variant`, `theme`, `form`, `colorMode: { storageKey, value? }`,
 `hideSelectors`, `localStorage`, `initScripts`, `preparePage(page, ctx)`,
-`settleMs` (default 150), `settle(page)`, `signals`, `builtinSignals`,
+`settleMs`, `animationTimeoutMs`, `settle(page)`, `signals`, `builtinSignals`,
 `serverErrorOrigins` (default: the baseURL), `errorCode(body)`, `mask`,
 `maskColor`, `image`, `a11y`, `quiet`, `config`. A project's `flowOptions`
 override the `withFlow` defaults key by key.
+
+Before every capture (and so before every axe run) the recorder settles: a
+fixed delay (`settleMs`, default 150, lets a transition start), then it waits
+until no finite CSS animation or transition runs in any frame of the page, at
+most `animationTimeoutMs` (default 2000; 0 turns it off; endless animations
+such as spinners are not waited for), then your `settle(page)` hook.
+
+### What a frame records
+
+- **Cursor**: `null` until the actor's first pointer action (a `click`,
+  `hover` or `type` through the verbs, or a real press on the page); after
+  that the last pointer position, or the focused field on typing frames.
+  Never a placeholder position: browsers send synthetic mouse moves at 0,0
+  before anything pointed, and those do not count.
+- **Address bar**: `path` is the page path with only allow-listed query
+  parameters, after `idPatterns` (`/a/<id>`, not the run's random id); `host`
+  is the page's host after `displayHosts` (a map by `host:port` or hostname,
+  or a function; null hides it; unmapped hosts show as recorded). A spawned
+  actor on another origin gets its own host. `shot(…, { addressBar })`
+  replaces the path and shows no host.
 
 ### Failure signals
 
 A flow fails on any failure signal it did not declare. Two plugins are on by
 default: `page-error` (uncaught exceptions) and `server-error` (5xx from the
-watched origins; the subject is the request path). Anything app-specific is a
-plugin you register:
+watched origins). Anything app-specific is a plugin you register:
 
 ```ts
 import { defineSignal } from 'flowreel/playwright'
@@ -182,6 +216,22 @@ export const errorToast = defineSignal({
 })
 // flowOptions: { signals: [errorToast] }; in a flow: flow.expectSignal('error-toast', /Wrong password/)
 ```
+
+`flow.expectSignal(name, match?)` declares reports of plugin `name` that
+`match` accepts; without `match`, every report of it. The matching rule:
+
+| `match`                          | accepts a signal when                                                                                                  |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| RegExp                           | it matches `signal.subject`                                                                                            |
+| `{ subject?, method?, status? }` | every given field matches (`subject`: RegExp or exact string; `method` case-insensitive; `status`: a number or a list) |
+| `(signal) => boolean`            | the function says so                                                                                                   |
+
+The subject of `server-error` is the request path without origin and query
+(`/api/save`); its signals also carry `method`, `status`, `path` and `code`.
+The subject of `page-error` is the error message; a plugin's subject is what
+it reports as `subject` (default: its `message`). So
+`flow.expectSignal('server-error', { subject: '/api/save', method: 'POST', status: 500 })`
+expects only that request's failure.
 
 `allowProviderOutage({ path, codes, tolerate?, reason })`: a 502/503/504 on
 `path` carrying one of `codes` (read by `errorCode`, default `{ data: { code } }`
@@ -213,7 +263,7 @@ plus only allow-listed query parameters.
 
 Makes `publish.dir` mirror the latest green run: passed variants are copied,
 a failed variant keeps its last good output, flows and variants nothing
-records any more are removed, and each flow gets an `index.json` listing its
+records any more are removed (only the suite's own, see below), and each flow gets an `index.json` listing its
 variants. With `docs` configured only embedded flows are published (`--all`
 for every flow); built-in embed syntaxes are `::flow{id="…"}`, `<Flow id="…">`
 and `<FlowPlayer id="…">`, plus `docs.patterns`. `--git-friendly` keeps a
@@ -223,7 +273,31 @@ manifest unless it changed beyond `idPatterns`, for frames committed to git.
 Output: a Markdown summary (also appended to `$GITHUB_STEP_SUMMARY`),
 `--summary FILE`, `--json FILE`, and GitHub annotations under Actions. Exit
 codes: 0 ok; 1 when no variant passed, an embedded flow has no output at all,
-or a passed variant's manifest is invalid; 2 usage or configuration error.
+a passed variant's manifest is invalid, or a flow id is published by another
+suite; 2 usage or configuration error.
+
+### Several suites, one published directory
+
+Two suites (say the console and the public site, each with its own Playwright
+and flowreel config) can publish into one directory and one docs site. Give
+each config a `suite` name; its manifests and each flow's `index.json` carry
+it, and that suite's `publish` replaces and removes only flows it published.
+A flow id another suite already published is reported as a conflict and left
+alone. Suites may share the raw `outputDir` too (each publishes only its own
+recordings), but separate ones are simpler.
+
+Run both in one call, so embeds and "Try next" links are checked against all
+suites together:
+
+```bash
+npx flowreel publish --config console/flowreel.config.ts --config site/flowreel.config.ts
+npx flowreel check   --config console/flowreel.config.ts --config site/flowreel.config.ts
+```
+
+Published one at a time, a suite's `publish` reports an embed of a suite not
+published yet as missing, and a single-config `check` reports the other
+suite's embeds as unrecorded. `publish(configs)` and `check(configs)` take a
+list in the API too.
 
 The manifest format is `schema/manifest.schema.json` (generated from the zod
 schema; also exported as `flowreel/manifest.schema.json`) and the index
@@ -241,20 +315,34 @@ properties (`import 'flowreel/vue/style.css'`; override `--flowreel-bg`,
 
 ```ts
 import { FlowPlayer } from 'flowreel/vue'
-// <FlowPlayer id="publish-a-widget" base="/flows" locale="de" host="zh.example.ch"
-//             :link-resolver="slug => routes[slug] ?? null" />
+// <FlowPlayer id="publish-a-widget" base="/flows" locale="de-CH"
+//             :link-resolver="(slug, locale) => routes[locale]?.[slug] ?? null" />
 ```
 
-Props: `id`, `base` (default `/flows`), `locale`, `fallbackLocale`, `theme`
-(default: `prefers-color-scheme`), `form` (default: from the player's width,
-below 640 px mobile), `host` (address-bar host), `strings`, `linkResolver`,
+Props: `id`, `base` (default `/flows`), `locale` (the reader's, e.g. `de-CH`),
+`fallbackLocale`, `theme` (default: `prefers-color-scheme`), `form` (explicit
+`desktop` or `mobile`; default: from the reader's viewport, desktop from
+`formBreakpoint` up), `formBreakpoint` (CSS px, default 640), `host` (address-bar
+host for frames that recorded none), `strings`, `linkResolver(slug, locale)`,
 `syncUrl` (`?slide-<id>=N`, off by default), `lazy` (fetch when scrolled into
 view, default on), `autoplay` (ms per step; 0 = no autoplay, the default; never
 starts by itself, never under `prefers-reduced-motion`), `title`, `fetchJson`.
-It fetches `index.json`, picks the variant (exact; other theme; other form
-factor; both; then the fallback locale) and its manifest, and refuses unknown
-manifest versions with a placeholder (also shown when no frames were
-published; a default slot replaces its text).
+
+It fetches `index.json`, picks the locale (an exact match, else the primary
+language subtag, so `de-CH` finds frames published as `de`, else the fallback
+locale) and the variant (exact; other theme; other form factor; both), then
+the manifest, and refuses unknown manifest versions with a placeholder (also
+shown when no frames were published; a default slot replaces its text). The
+form is decided by `matchMedia` after mounting and follows viewport changes;
+a server render never touches `window`. Each frame's address bar shows the
+host it recorded.
+
+Enlarging: a button over every frame (click, or Enter/Space once focused)
+opens it at full size, scaled down only where the screen is narrower, in a
+modal `<dialog>` labelled by the step's caption. Focus moves to its close
+button and stays inside; Escape, the close button or a click on the backdrop
+close it and return focus to the frame. The button is absolutely placed, so
+nothing shifts.
 
 Keyboard and screen readers: a labelled focusable region; ← → between steps,
 Home/End, Space plays and pauses when autoplay is offered; the caption is a
@@ -262,25 +350,41 @@ polite live region announcing "Step n of N"; frames are decorative because the
 caption carries the meaning; "Show all steps as a list" renders every step as
 an image described by its caption, readable without the slideshow and
 printable. Built-in strings: de, fr, it, en (others fall back to English),
-overridable per key.
+overridable per key (`previous`, `next`, `play`, `pause`, `slideOf`,
+`showList`, `showSlides`, `tryNext`, `loading`, `unavailable`, `slide`,
+`player`, `enlarge`, `close`).
 
 VitePress (`.vitepress/theme/index.ts`):
 
 ```ts
 import DefaultTheme from 'vitepress/theme'
+import { useData } from 'vitepress'
 import { enhanceAppWithFlowPlayer } from 'flowreel/vitepress'
 import 'flowreel/vue/style.css'
 
 export default {
   extends: DefaultTheme,
   enhanceApp({ app }) {
-    enhanceAppWithFlowPlayer(app, { base: '/flows', routes: { 'curate-your-pages': '/guide/curate' } })
+    enhanceAppWithFlowPlayer(app, {
+      useData, // required: VitePress's own, from the theme
+      base: '/flows',
+      fallbackLocale: 'de',
+      routes: (slug, locale) => (locale.startsWith('fr') ? `/fr/guide/${slug}` : `/guide/${slug}`)
+    })
   }
 }
 ```
 
-Then `<FlowPlayer id="publish-a-widget" />` in any page; the page language and
-VitePress's dark mode are passed in. `flowreel/player` holds the
+Then `<FlowPlayer id="publish-a-widget" />` in any page; the page language
+(`lang`, e.g. `de-CH`, matched to frames published as `de`) and VitePress's
+dark mode are passed in. Options: `useData`, `base`, `host`, `fallbackLocale`,
+`formBreakpoint`, `routes` (a map, or a function of the flow id and the page's
+`lang`), `strings` (per language or for all), `name`.
+
+The theme passes `useData` in, so `flowreel/vitepress` imports nothing from
+`vitepress` and the server build loads it from `node_modules` as is: no
+`vite.ssr.noExternal` entry is needed (the packed-tarball smoke builds a
+VitePress site without one). `flowreel/player` holds the
 framework-free logic (variant resolution, loading, geometry, strings) for
 other renderers.
 
