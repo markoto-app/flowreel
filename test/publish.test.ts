@@ -43,6 +43,7 @@ interface VariantSpec {
   next?: string
   captionKey?: string
   title?: string
+  titleKey?: string
 }
 
 async function variant(spec: VariantSpec): Promise<void> {
@@ -55,6 +56,7 @@ async function variant(spec: VariantSpec): Promise<void> {
     version: 3,
     generator: 'test',
     title: spec.title ?? spec.slug,
+    ...(spec.titleKey ? { titleKey: spec.titleKey } : {}),
     slug: spec.slug,
     ...(spec.suite ? { suite: spec.suite } : {}),
     locale,
@@ -261,6 +263,14 @@ describe('check', () => {
     expect(loose.missingTranslations).toEqual({ fr: ['a.unknown'] })
     const strict = await check(cfg, { strict: true })
     expect(strict.problems.find(p => p.kind === 'missing-translation')?.level).toBe('error')
+  })
+
+  it('a translated flow title needs a translation in every other locale', async () => {
+    await mkdir(path.join(root, 'captions'), { recursive: true })
+    await writeFile(path.join(root, 'captions', 'fr.json'), '{}')
+    await variant({ slug: 'share', titleKey: 'title.share' })
+    const cfg = config({ locales: ['de', 'fr'], captions: { dir: 'captions', sourceLocale: 'de' } })
+    expect((await check(cfg, { strict: false })).missingTranslations).toEqual({ fr: ['title.share'] })
   })
 
   it('passes a consistent suite', async () => {

@@ -96,6 +96,12 @@ for (const [locale, variant] of variants) {
   ok(manifest.entries[2].annotations?.[0]?.kind === 'box', 'annotation kind recorded')
   ok(manifest.actors?.[0] === 'visitor' && manifest.entries[7].actor === 'visitor', 'spawned actor recorded')
   ok(manifest.next?.slug === 'save-a-form', 'next link recorded')
+  ok(
+    locale === 'de'
+      ? manifest.title === 'Die Detailseite öffnen' && manifest.titleKey === 'title.open-the-details-page'
+      : manifest.title === 'Open the details page' && manifest.titleKey === undefined,
+    `${locale}: flow title through the catalog (${manifest.title})`
+  )
   const chapter = manifest.entries[0]
   ok(chapter.textKey === 'intro.heading', 'caption key recorded')
   ok(

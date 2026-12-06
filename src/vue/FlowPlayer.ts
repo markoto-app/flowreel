@@ -90,7 +90,10 @@ export const FlowPlayer = defineComponent({
     lazy: { type: Boolean, default: true },
     /** Milliseconds per step when playing; 0 offers no autoplay. Never starts by itself. */
     autoplay: { type: Number, default: 0 },
-    /** Title shown before the manifest loaded and in the placeholder. */
+    /**
+     * The player's accessible name and the placeholder's title. When unset: the
+     * manifest's title (the flow title in the frames' locale) once loaded, else the flow id.
+     */
     title: { type: String, default: undefined },
     /** JSON fetcher (tests, custom auth); resolves null for anything missing. */
     fetchJson: { type: Function as PropType<FetchJson>, default: undefined }
@@ -587,7 +590,7 @@ export const FlowPlayer = defineComponent({
             `${CLASS}-player--${props.theme ?? resolvedTheme.value}`
           ],
           'aria-roledescription': s.player,
-          'aria-label': m?.title ?? props.title ?? props.id,
+          'aria-label': props.title ?? m?.title ?? props.id,
           tabindex: 0,
           onKeydown
         },

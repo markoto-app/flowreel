@@ -81,6 +81,12 @@ describe('FlowPlayer', () => {
     expect(caption.textContent).toBe('Schritt 1 von 4: Teilen')
   })
 
+  it("an explicit title prop names the player, also once the manifest's title is loaded", async () => {
+    const el = await mount({ title: 'Ein Dokument teilen' })
+    expect(q(el, '.flowreel-controls')).not.toBeNull()
+    expect(q(el, '.flowreel-player').getAttribute('aria-label')).toBe('Ein Dokument teilen')
+  })
+
   it('moves with the arrow keys, Home and End', async () => {
     const el = await mount({})
     await key(el, 'ArrowRight')

@@ -106,7 +106,10 @@ export const ManifestSchema = z.object({
   version: z.literal(MANIFEST_VERSION),
   /** `<package>@<version>` that recorded the manifest. */
   generator: z.string(),
+  /** The flow's title in this locale: the test title, or its catalog translation (`captions.titleKey`). */
   title: z.string(),
+  /** Catalog key the title was translated from, when it was. */
+  titleKey: z.string().optional(),
   /** The flow id (directory name, embed id). */
   slug: FlowIdSchema,
   /** The config's `suite`, when it names one. */

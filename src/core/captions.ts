@@ -26,9 +26,10 @@ export interface CaptionKey {
 export type Caption = string | CaptionKey
 
 /** A caption key with its source-language default and optional `{name}` parameters. */
+const KEY = /^[A-Za-z0-9_.-]+$/
+
 export function c(key: string, source: string, params?: Record<string, string | number>): CaptionKey {
-  if (!/^[A-Za-z0-9_.-]+$/.test(key))
-    throw new Error(`caption key "${key}" may only hold letters, digits, ".", "_", "-"`)
+  if (!KEY.test(key)) throw new Error(`caption key "${key}" may only hold letters, digits, ".", "_", "-"`)
   return params ? { [CAPTION]: true, key, source, params } : { [CAPTION]: true, key, source }
 }
 
@@ -110,6 +111,37 @@ export function createCaptionResolver(options: CaptionResolverOptions): (caption
     }
     return { text: interpolate(translated, caption.params), key: caption.key }
   }
+}
+
+/** Default catalog key of a flow's title (`{id}` is the flow id): `title.publish-a-widget`. */
+export const DEFAULT_TITLE_KEY = 'title.{id}'
+
+/** The catalog key of flow `id`'s title from a template holding `{id}`. */
+export function titleKeyOf(template: string, id: string): string {
+  if (!template.includes('{id}')) throw new Error(`captions.titleKey "${template}" must contain {id}`)
+  const key = template.replaceAll('{id}', id)
+  if (!KEY.test(key)) throw new Error(`captions.titleKey "${template}" may only hold letters, digits, ".", "_", "-"`)
+  return key
+}
+
+/**
+ * A flow's title for one locale. The test title is the source text; when the
+ * locale's catalog (the source locale's too, if it has one) holds the flow's
+ * title key, its text is the title and the manifest records the key, so
+ * `check` then wants it in every other locale. Optional: a suite that never
+ * translates titles keeps its test titles and gets no warnings.
+ */
+export function resolveFlowTitle(options: {
+  id: string
+  testTitle: string
+  /** The title key template (`captions.titleKey`); null turns translation off. */
+  titleKey: string | null
+  catalog: Catalog
+}): { title: string; titleKey?: string } {
+  if (options.titleKey === null) return { title: options.testTitle }
+  const key = titleKeyOf(options.titleKey, options.id)
+  const translated = options.catalog[key]
+  return translated === undefined ? { title: options.testTitle } : { title: translated, titleKey: key }
 }
 
 /** Whether the environment is CI (the variable most CI systems set). */

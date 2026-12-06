@@ -11,6 +11,7 @@ import path from 'node:path'
 import { createJiti } from 'jiti'
 import { CONFIG_BASENAME, DEFAULT_OUTPUT_DIR, NAME } from '../name.js'
 import type { DisplayHosts, IdPattern } from './address.js'
+import { DEFAULT_TITLE_KEY, titleKeyOf } from './captions.js'
 
 export interface FrameTolerance {
   /** A pixel differs when any RGBA channel moves by more than this. */
@@ -50,6 +51,12 @@ export interface CaptionsConfig {
   dir: string
   /** Language the source texts in the specs are written in. */
   sourceLocale: string
+  /**
+   * Catalog key of a flow's title, `{id}` standing for the flow id (default
+   * `title.{id}`); false: manifests always carry the test title. A locale whose
+   * catalog holds the key gets that title in its manifests.
+   */
+  titleKey?: string | false
 }
 
 export interface Config {
@@ -89,7 +96,7 @@ export interface ResolvedConfig {
   suite: string | null
   outputDir: string
   locales: string[]
-  captions: CaptionsConfig | null
+  captions: (Omit<CaptionsConfig, 'titleKey'> & { titleKey: string | null }) | null
   idPatterns: IdPattern[]
   displayHosts: DisplayHosts | undefined
   queryAllowlist: string[]
@@ -134,8 +141,10 @@ export function resolveConfig(config: Config, root: string, file: string | null 
         route: config.docs.route ?? defaultDocsRoute(config.docs.routePrefix ?? '/')
       }
     : null
+  const titleKey = config.captions?.titleKey === false ? null : (config.captions?.titleKey ?? DEFAULT_TITLE_KEY)
+  if (titleKey !== null) titleKeyOf(titleKey, 'flow') // validates the template early
   const captions = config.captions
-    ? { dir: abs(config.captions.dir), sourceLocale: config.captions.sourceLocale }
+    ? { dir: abs(config.captions.dir), sourceLocale: config.captions.sourceLocale, titleKey }
     : null
   const locales = config.locales ?? []
   if (captions && locales.length && !locales.includes(captions.sourceLocale)) {

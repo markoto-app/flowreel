@@ -61,6 +61,7 @@ export function captionKeys(manifest: Manifest): string[] {
     if ('textKey' in e && e.textKey) keys.add(e.textKey)
   }
   if (manifest.next?.whyKey) keys.add(manifest.next.whyKey)
+  if (manifest.titleKey) keys.add(manifest.titleKey)
   return [...keys]
 }
 

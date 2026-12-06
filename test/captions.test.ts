@@ -10,6 +10,8 @@ import {
   interpolate,
   isCI,
   readCatalog,
+  resolveFlowTitle,
+  titleKeyOf,
   type CaptionResolverOptions
 } from '../src/core/captions.js'
 
@@ -94,5 +96,29 @@ describe('captions', () => {
     expect(isCI({ CI: 'false' })).toBe(false)
     expect(isCI({ CI: '0' })).toBe(false)
     expect(isCI({})).toBe(false)
+  })
+
+  it('a flow title passes through the catalog under the flow key, else the test title', () => {
+    expect(titleKeyOf('title.{id}', 'share-a-document')).toBe('title.share-a-document')
+    const catalog = { 'title.share-a-document': 'Partager un document' }
+    expect(
+      resolveFlowTitle({ id: 'share-a-document', testTitle: 'Share a document', titleKey: 'title.{id}', catalog })
+    ).toEqual({
+      title: 'Partager un document',
+      titleKey: 'title.share-a-document'
+    })
+    expect(resolveFlowTitle({ id: 'other', testTitle: 'Other', titleKey: 'title.{id}', catalog })).toEqual({
+      title: 'Other'
+    })
+    expect(
+      resolveFlowTitle({ id: 'share-a-document', testTitle: 'Share a document', titleKey: null, catalog })
+    ).toEqual({
+      title: 'Share a document'
+    })
+  })
+
+  it('refuses a title key template without {id} or with characters a key may not hold', () => {
+    expect(() => titleKeyOf('title', 'a')).toThrow(/\{id\}/)
+    expect(() => titleKeyOf('title/{id}', 'a')).toThrow(/may only hold/)
   })
 })

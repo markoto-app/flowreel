@@ -17,7 +17,14 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import type { Browser, BrowserContext, BrowserContextOptions, Locator, Page, TestInfo } from '@playwright/test'
 import { frameAddress } from '../core/address.js'
-import { createCaptionResolver, isCI, readCatalog, type Caption, type ResolvedCaption } from '../core/captions.js'
+import {
+  createCaptionResolver,
+  isCI,
+  readCatalog,
+  resolveFlowTitle,
+  type Caption,
+  type ResolvedCaption
+} from '../core/captions.js'
 import { loadConfig, type ResolvedConfig } from '../core/config.js'
 import { A11Y_FILE, MANIFEST_FILE, PASSED_SENTINEL, PROVIDER_OUTAGE_MARKER } from '../core/files.js'
 import { GENERATOR } from '../core/version.js'
@@ -190,11 +197,14 @@ export async function recordFlow(
   await fs.mkdir(outDir, { recursive: true })
 
   const captions = config.captions
+  // The locale's catalog; the source locale's (if it has one) only translates the flow title.
+  const catalog = captions ? readCatalog(captions.dir, locale) : {}
+  const title = resolveFlowTitle({ id, testTitle: testInfo.title, titleKey: captions?.titleKey ?? null, catalog })
   const resolveCaption = createCaptionResolver({
     locale,
     sourceLocale: captions?.sourceLocale ?? locale,
     locales: config.locales,
-    catalog: captions && locale !== captions.sourceLocale ? readCatalog(captions.dir, locale) : {},
+    catalog: captions && locale !== captions.sourceLocale ? catalog : {},
     strict: isCI(),
     warn: message => {
       warn(`[flow] ${id} ${locale}: ${message}`)
@@ -647,7 +657,8 @@ export async function recordFlow(
   const manifest: Manifest = ManifestSchema.parse({
     version: 3,
     generator: GENERATOR,
-    title: testInfo.title,
+    title: title.title,
+    ...(title.titleKey ? { titleKey: title.titleKey } : {}),
     slug: id,
     ...(config.suite ? { suite: config.suite } : {}),
     locale,
