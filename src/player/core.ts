@@ -11,6 +11,7 @@ import type { FlowEntry, Form, IndexVariant, Manifest, Theme } from '../manifest
 import { flowIndexUrl, frameUrl, manifestUrl } from '../manifest/urls.js'
 
 export interface VariantWish {
+  /** The reader's locale, e.g. a page's `de-CH`; matched as `resolveLocale` describes. */
   locale: string
   theme: Theme
   form: Form
@@ -20,11 +21,30 @@ export interface VariantWish {
 
 const flip = <T extends string>(value: T, a: T, b: T): T => (value === a ? b : a)
 
+const primary = (locale: string): string => locale.toLowerCase().split(/[-_]/)[0] ?? ''
+
+/**
+ * The published locale that serves `wanted`: an exact match (case-insensitive),
+ * else the locale that is `wanted`'s primary language subtag (`de-CH` → `de`),
+ * else one with the same primary subtag (`de-CH` → `de-AT`, `de` → `de-CH`;
+ * the first in `available` order). Null when none shares the language.
+ */
+export function resolveLocale(available: readonly string[], wanted: string): string | null {
+  const lower = wanted.toLowerCase()
+  const exact = available.find(l => l.toLowerCase() === lower)
+  if (exact) return exact
+  const lang = primary(wanted)
+  if (!lang) return null
+  return available.find(l => l.toLowerCase() === lang) ?? available.find(l => primary(l) === lang) ?? null
+}
+
 /**
  * The variant to show. One axis at a time, as markoto's player did: the exact
  * variant; the other theme; the other form factor; both flipped; then the same
- * order in the fallback locale. A variant without declared theme/form matches
- * any. Null when the flow has no variant in either locale.
+ * order in the fallback locale. The locales are matched by `resolveLocale`
+ * (exact, then the primary language subtag), so a `de-CH` page finds frames
+ * published as `de`. A variant without declared theme/form matches any. Null
+ * when the flow has no variant in either locale.
  */
 export function resolveVariant(index: { variants: readonly IndexVariant[] }, wish: VariantWish): IndexVariant | null {
   const otherTheme = flip(wish.theme, 'light', 'dark')
@@ -35,7 +55,9 @@ export function resolveVariant(index: { variants: readonly IndexVariant[] }, wis
     [wish.theme, otherForm],
     [otherTheme, otherForm]
   ]
-  const locales = [wish.locale, wish.fallbackLocale ?? index.variants[0]?.locale].filter(
+  const available = [...new Set(index.variants.map(v => v.locale))]
+  const fallback = wish.fallbackLocale === undefined ? available[0] : resolveLocale(available, wish.fallbackLocale)
+  const locales = [resolveLocale(available, wish.locale), fallback].filter(
     (l, i, all): l is string => typeof l === 'string' && all.indexOf(l) === i
   )
   for (const locale of locales) {
@@ -48,9 +70,28 @@ export function resolveVariant(index: { variants: readonly IndexVariant[] }, wis
   return null
 }
 
-/** Form factor for a rendered width: below the breakpoint the mobile frames read better. */
-export function formForWidth(width: number, breakpoint = 640): Form {
+/** Form factor for a width in CSS pixels: below the breakpoint the mobile frames read better. */
+export function formForWidth(width: number, breakpoint = DEFAULT_FORM_BREAKPOINT): Form {
   return width > 0 && width < breakpoint ? 'mobile' : 'desktop'
+}
+
+/** Viewport width (CSS px) below which players pick mobile frames by default. */
+export const DEFAULT_FORM_BREAKPOINT = 640
+
+/** The media query that selects desktop frames for a breakpoint. */
+export const formMediaQuery = (breakpoint = DEFAULT_FORM_BREAKPOINT): string => `(min-width: ${breakpoint}px)`
+
+/**
+ * Form factor for the reader's viewport (not the player's width: a docs text
+ * column is narrow on every screen): desktop from the breakpoint up. Null
+ * where there is no `matchMedia` (a server render), so callers decide later.
+ */
+export function formForViewport(
+  breakpoint = DEFAULT_FORM_BREAKPOINT,
+  mm: ((query: string) => { matches: boolean }) | undefined = typeof matchMedia === 'function' ? matchMedia : undefined
+): Form | null {
+  if (!mm) return null
+  return mm(formMediaQuery(breakpoint)).matches ? 'desktop' : 'mobile'
 }
 
 export type LoadResult =
@@ -152,6 +193,10 @@ export interface PlayerStrings {
   slide: string
   /** Accessible role description of the player. */
   player: string
+  /** Label of the button over a frame that opens it at full size. */
+  enlarge: string
+  /** Label of the button that closes the enlarged frame. */
+  close: string
 }
 
 export const PLAYER_STRINGS: Readonly<Record<'en' | 'de' | 'fr' | 'it', PlayerStrings>> = {
@@ -167,7 +212,9 @@ export const PLAYER_STRINGS: Readonly<Record<'en' | 'de' | 'fr' | 'it', PlayerSt
     loading: 'Loading the walkthrough…',
     unavailable: 'This walkthrough is not available yet.',
     slide: 'step',
-    player: 'walkthrough'
+    player: 'walkthrough',
+    enlarge: 'Enlarge step',
+    close: 'Close'
   },
   de: {
     previous: 'Vorheriger Schritt',
@@ -181,7 +228,9 @@ export const PLAYER_STRINGS: Readonly<Record<'en' | 'de' | 'fr' | 'it', PlayerSt
     loading: 'Die Anleitung wird geladen …',
     unavailable: 'Diese Anleitung ist noch nicht verfügbar.',
     slide: 'Schritt',
-    player: 'Anleitung'
+    player: 'Anleitung',
+    enlarge: 'Schritt vergrößern',
+    close: 'Schließen'
   },
   fr: {
     previous: 'Étape précédente',
@@ -195,7 +244,9 @@ export const PLAYER_STRINGS: Readonly<Record<'en' | 'de' | 'fr' | 'it', PlayerSt
     loading: 'Chargement du guide…',
     unavailable: 'Ce guide n’est pas encore disponible.',
     slide: 'étape',
-    player: 'guide'
+    player: 'guide',
+    enlarge: 'Agrandir l’étape',
+    close: 'Fermer'
   },
   it: {
     previous: 'Passo precedente',
@@ -209,7 +260,9 @@ export const PLAYER_STRINGS: Readonly<Record<'en' | 'de' | 'fr' | 'it', PlayerSt
     loading: 'Caricamento della guida…',
     unavailable: 'Questa guida non è ancora disponibile.',
     slide: 'passo',
-    player: 'guida'
+    player: 'guida',
+    enlarge: 'Ingrandisci il passo',
+    close: 'Chiudi'
   }
 }
 

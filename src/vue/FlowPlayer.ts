@@ -11,14 +11,30 @@
 // region with "Step n of N"; frames are decorative (`alt=""`) because the
 // caption carries the meaning, and "Show all steps as a list" renders every
 // step as an image with its caption as description, readable without the
-// slideshow and printable.
+// slideshow and printable. Every frame can be enlarged: a button over the
+// frame (click, Enter or Space) opens it at full size in a modal dialog that
+// is labelled by the step's caption, keeps focus inside, closes on Escape, a
+// click on the backdrop or its close button, and returns focus to the frame.
 
-import { computed, defineComponent, h, onBeforeUnmount, onMounted, ref, watch, type PropType, type VNode } from 'vue'
+import {
+  computed,
+  defineComponent,
+  h,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+  type PropType,
+  type VNode
+} from 'vue'
 import type { Form, Manifest, Theme } from '../manifest/schema.js'
 import { NAME } from '../name.js'
 import {
+  DEFAULT_FORM_BREAKPOINT,
   defaultFetchJson,
-  formForWidth,
+  formForViewport,
+  formMediaQuery,
   loadFlow,
   percentBox,
   percentPoint,
@@ -36,6 +52,13 @@ type Status = 'idle' | 'loading' | 'ok' | 'missing' | 'invalid'
 // Class prefix; style.css spells the same prefix (RENAME.md).
 const CLASS = NAME
 
+/** Turns a "Try next" slug into a link for the reader's locale (the player's `locale` prop). */
+export type LinkResolver = (slug: string, locale: string) => string | null
+
+type FrameMode = 'slide' | 'list' | 'zoom'
+
+let instances = 0
+
 export const FlowPlayer = defineComponent({
   name: 'FlowPlayer',
   props: {
@@ -48,14 +71,19 @@ export const FlowPlayer = defineComponent({
     fallbackLocale: { type: String, default: undefined },
     /** Colour scheme of the frames (default: the reader's `prefers-color-scheme`). */
     theme: { type: String as PropType<Theme>, default: undefined },
-    /** Form factor of the frames (default: from the player's own width). */
+    /**
+     * Form factor of the frames. Default: from the reader's viewport (desktop
+     * from `formBreakpoint` up), decided after mounting, never during a server render.
+     */
     form: { type: String as PropType<Form>, default: undefined },
-    /** Host shown in the fake address bar before the recorded path. */
+    /** Viewport width (CSS px) from which desktop frames are chosen when `form` is unset. */
+    formBreakpoint: { type: Number, default: DEFAULT_FORM_BREAKPOINT },
+    /** Host shown in the address bar for frames that recorded none (recorded before 0.1.0-next.1, or hidden). */
     host: { type: String, default: '' },
     /** Overrides of the built-in strings. */
     strings: { type: Object as PropType<Partial<PlayerStrings>>, default: undefined },
     /** Turns a "Try next" slug into a link; no card when it returns null or is absent. */
-    linkResolver: { type: Function as PropType<(slug: string) => string | null>, default: undefined },
+    linkResolver: { type: Function as PropType<LinkResolver>, default: undefined },
     /** Keep the step in the URL query (`?slide-<id>=N`). */
     syncUrl: { type: Boolean, default: false },
     /** Fetch only when the player scrolls into view (default true). */
@@ -76,6 +104,16 @@ export const FlowPlayer = defineComponent({
     const listMode = ref(false)
     const resolvedTheme = ref<Theme>('light')
     const playing = ref(false)
+    const viewportForm = ref<Form | null>(null)
+    const zoomed = ref<number | null>(null)
+    const dialog = ref<HTMLDialogElement | null>(null)
+    const closeButton = ref<HTMLButtonElement | null>(null)
+    const uid = `${CLASS}-${String(++instances)}`
+    let zoomTrigger: HTMLElement | null = null
+    let media: MediaQueryList | null = null
+    const onMediaChange = (): void => {
+      viewportForm.value = formForViewport(props.formBreakpoint)
+    }
     const strings = computed(() => playerStrings(props.locale, props.strings))
     const slides = computed<Slide[]>(() => (manifest.value ? slidesOf(manifest.value) : []))
     const total = computed(() => slides.value.length)
@@ -119,7 +157,7 @@ export const FlowPlayer = defineComponent({
         props.theme ??
         (typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
       resolvedTheme.value = theme
-      const form: Form = props.form ?? formForWidth(root.value?.clientWidth ?? 0)
+      const form: Form = props.form ?? viewportForm.value ?? 'desktop'
       const result = await loadFlow(
         props.base,
         props.id,
@@ -145,7 +183,15 @@ export const FlowPlayer = defineComponent({
       if (Number.isInteger(fromUrl) && fromUrl > 0) go(fromUrl - 1)
     }
 
+    const watchViewport = (): void => {
+      media?.removeEventListener('change', onMediaChange)
+      media = typeof matchMedia === 'function' ? matchMedia(formMediaQuery(props.formBreakpoint)) : null
+      media?.addEventListener('change', onMediaChange)
+      onMediaChange()
+    }
+
     onMounted(() => {
+      watchViewport()
       if (props.lazy && typeof IntersectionObserver === 'function' && root.value) {
         observer = new IntersectionObserver(entries => {
           if (entries.some(e => e.isIntersecting)) {
@@ -161,17 +207,73 @@ export const FlowPlayer = defineComponent({
     })
     onBeforeUnmount(() => {
       observer?.disconnect()
+      media?.removeEventListener('change', onMediaChange)
       stop()
     })
+    watch(() => props.formBreakpoint, watchViewport)
     watch(
-      () => [props.id, props.base, props.locale, props.theme, props.form, props.fallbackLocale],
-      () => {
-        if (status.value !== 'idle') void load()
+      () => [props.id, props.base, props.locale, props.theme, props.form ?? viewportForm.value, props.fallbackLocale],
+      (next, previous) => {
+        if (status.value === 'idle' || next.every((v, i) => v === previous[i])) return
+        zoomed.value = null
+        void load()
       }
     )
 
+    const openZoom = (index: number, event: Event): void => {
+      zoomTrigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null
+      stop()
+      zoomed.value = index
+      void nextTick(() => {
+        const el = dialog.value
+        if (el && !el.open) {
+          if (typeof el.showModal === 'function') el.showModal()
+          else el.setAttribute('open', '')
+        }
+        closeButton.value?.focus()
+      })
+    }
+
+    const closeZoom = (): void => {
+      if (zoomed.value === null) return
+      zoomed.value = null
+      const el = dialog.value
+      if (el?.open) {
+        if (typeof el.close === 'function') el.close()
+        else el.removeAttribute('open')
+      }
+      const trigger = zoomTrigger
+      zoomTrigger = null
+      void nextTick(() => {
+        trigger?.focus()
+      })
+    }
+
+    const onDialogKeydown = (event: KeyboardEvent): void => {
+      // Keys inside the dialog never drive the slideshow behind it.
+      event.stopPropagation()
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        closeZoom()
+        return
+      }
+      if (event.key !== 'Tab' || !dialog.value) return
+      // Focus stays inside: wrap from the last focusable to the first and back.
+      const focusable = [
+        ...dialog.value.querySelectorAll<HTMLElement>('button, [href], [tabindex]:not([tabindex="-1"])')
+      ].filter(el => !el.hasAttribute('disabled'))
+      const first = focusable[0]
+      const last = focusable.at(-1)
+      if (!first || !last) return
+      const active = document.activeElement
+      if (event.shiftKey ? active === first || !dialog.value.contains(active) : active === last) {
+        event.preventDefault()
+        ;(event.shiftKey ? last : first).focus()
+      }
+    }
+
     const onKeydown = (event: KeyboardEvent): void => {
-      if (status.value !== 'ok' || listMode.value) return
+      if (status.value !== 'ok' || listMode.value || zoomed.value !== null) return
       const actions: Record<string, () => void> = {
         ArrowLeft: () => {
           stop()
@@ -198,7 +300,7 @@ export const FlowPlayer = defineComponent({
       action()
     }
 
-    expose({ go, load })
+    expose({ go, load, closeZoom })
 
     const overlayStyle = (box: {
       left: number
@@ -212,7 +314,13 @@ export const FlowPlayer = defineComponent({
       ...(box.height === undefined ? {} : { height: `${box.height}%` })
     })
 
-    const renderFrame = (slide: Exclude<Slide, { kind: 'chapter' }>, m: Manifest, list: boolean): VNode => {
+    const renderFrame = (
+      slide: Exclude<Slide, { kind: 'chapter' }>,
+      m: Manifest,
+      mode: FrameMode,
+      index: number
+    ): VNode => {
+      const list = mode === 'list'
       const overlays: VNode[] = []
       if (slide.kind === 'outcome') {
         for (const hl of slide.highlights ?? []) {
@@ -247,29 +355,87 @@ export const FlowPlayer = defineComponent({
         )
       }
       if (slide.kind === 'narration' && !list) overlays.push(h('div', { class: `${CLASS}-narration` }, slide.text))
-      return h('div', { class: `${CLASS}-frame` }, [
-        h('div', { class: `${CLASS}-bar`, 'aria-hidden': 'true' }, [
-          h(
-            'span',
-            { class: `${CLASS}-address` },
-            `${props.host}${slide.path.startsWith('/') ? slide.path : ` ${slide.path}`}`
-          ),
-          slide.actor ? h('span', { class: `${CLASS}-actor` }, slide.actor) : null
-        ]),
-        h('div', { class: `${CLASS}-canvas` }, [
-          h('img', {
-            class: `${CLASS}-image`,
-            src: frameUrl.value(slide.file),
-            // In the slideshow the caption carries the meaning; in the list the image describes itself.
-            alt: list ? slideText(slide) : '',
-            width: m.viewport.w,
-            height: m.viewport.h,
-            loading: 'lazy',
-            decoding: 'async'
-          }),
-          ...(list ? [] : overlays)
-        ])
-      ])
+      const host = slide.host ?? props.host
+      const address = host ? `${host}${slide.path.startsWith('/') ? slide.path : ` ${slide.path}`}` : slide.path
+      return h(
+        'div',
+        {
+          class: `${CLASS}-frame`,
+          // Enlarged: the frame's own size, scaled down only where the screen is narrower.
+          ...(mode === 'zoom' ? { style: { width: `min(${m.viewport.w}px, calc(100vw - 64px))` } } : {})
+        },
+        [
+          h('div', { class: `${CLASS}-bar`, 'aria-hidden': 'true' }, [
+            h('span', { class: `${CLASS}-address` }, address),
+            slide.actor ? h('span', { class: `${CLASS}-actor` }, slide.actor) : null
+          ]),
+          h('div', { class: `${CLASS}-canvas` }, [
+            h('img', {
+              class: `${CLASS}-image`,
+              src: frameUrl.value(slide.file),
+              // In the slideshow the caption carries the meaning; in the list and enlarged the image describes itself.
+              alt: mode === 'slide' ? '' : slideText(slide),
+              width: m.viewport.w,
+              height: m.viewport.h,
+              loading: mode === 'zoom' ? 'eager' : 'lazy',
+              decoding: 'async'
+            }),
+            ...(list ? [] : overlays),
+            mode === 'zoom'
+              ? null
+              : h('button', {
+                  type: 'button',
+                  class: `${CLASS}-zoom`,
+                  'aria-label': `${strings.value.enlarge}: ${slideText(slide)}`,
+                  'aria-haspopup': 'dialog',
+                  onClick: (event: Event) => {
+                    openZoom(index, event)
+                  }
+                })
+          ])
+        ]
+      )
+    }
+
+    const renderDialog = (m: Manifest): VNode | null => {
+      const index = zoomed.value
+      const slide = index === null ? undefined : slides.value[index]
+      if (index === null || !slide || slide.kind === 'chapter') return null
+      const titleId = `${uid}-zoom-title`
+      return h(
+        'dialog',
+        {
+          ref: dialog,
+          class: `${CLASS}-dialog`,
+          'aria-labelledby': titleId,
+          'aria-modal': 'true',
+          onKeydown: onDialogKeydown,
+          onCancel: (event: Event) => {
+            event.preventDefault()
+            closeZoom()
+          },
+          onClose: closeZoom,
+          onClick: (event: MouseEvent) => {
+            // A click on the backdrop lands on the dialog element itself.
+            if (event.target === event.currentTarget) closeZoom()
+          }
+        },
+        [
+          h('div', { class: `${CLASS}-dialog-head` }, [
+            h(
+              'p',
+              { id: titleId, class: `${CLASS}-dialog-title` },
+              `${slideOfText(strings.value, index + 1, total.value)}: ${slideText(slide)}`
+            ),
+            h(
+              'button',
+              { ref: closeButton, type: 'button', class: `${CLASS}-button`, onClick: closeZoom },
+              strings.value.close
+            )
+          ]),
+          renderFrame(slide, m, 'zoom', index)
+        ]
+      )
     }
 
     const renderPlaceholder = (): VNode =>
@@ -293,7 +459,7 @@ export const FlowPlayer = defineComponent({
             slide.kind === 'chapter'
               ? h(slide.level === 2 ? 'h3' : 'h4', { class: `${CLASS}-chapter-title` }, slide.text)
               : h('figure', { class: `${CLASS}-figure` }, [
-                  renderFrame(slide, m, true),
+                  renderFrame(slide, m, 'list', i),
                   h('figcaption', { class: `${CLASS}-caption` }, slideText(slide))
                 ])
           ])
@@ -302,7 +468,7 @@ export const FlowPlayer = defineComponent({
 
     const renderNextCard = (m: Manifest): VNode | null => {
       if (!m.next || current.value !== total.value - 1) return null
-      const href = props.linkResolver?.(m.next.slug) ?? null
+      const href = props.linkResolver?.(m.next.slug, props.locale) ?? null
       if (!href) return null
       return h('a', { class: `${CLASS}-next`, href }, [
         h('span', { class: `${CLASS}-next-label` }, strings.value.tryNext),
@@ -328,7 +494,7 @@ export const FlowPlayer = defineComponent({
                 ? h('div', { class: `${CLASS}-chapter` }, [
                     h(slide.level === 2 ? 'h3' : 'h4', { class: `${CLASS}-chapter-title` }, slide.text)
                   ])
-                : renderFrame(slide, m, false)
+                : renderFrame(slide, m, 'slide', current.value)
             ])
           )
           children.push(
@@ -401,6 +567,7 @@ export const FlowPlayer = defineComponent({
               'aria-pressed': listMode.value,
               onClick: () => {
                 stop()
+                zoomed.value = null
                 listMode.value = !listMode.value
               }
             },
@@ -408,6 +575,7 @@ export const FlowPlayer = defineComponent({
           )
         )
         children.push(h('div', { class: `${CLASS}-controls` }, controls))
+        children.push(renderDialog(m))
       }
       return h(
         'section',

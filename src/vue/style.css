@@ -80,6 +80,55 @@
   height: auto;
 }
 
+/* The transparent button over a frame that enlarges it: absolutely placed, so
+   it shifts nothing; the zoom-in pointer and a focus ring say it is there. */
+.flowreel-zoom {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+.flowreel-zoom:focus-visible {
+  outline: 3px solid var(--flowreel-focus);
+  outline-offset: -3px;
+}
+
+.flowreel-dialog {
+  box-sizing: border-box;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 32px);
+  padding: 12px;
+  overflow: auto;
+  border: 1px solid var(--flowreel-border);
+  border-radius: var(--flowreel-radius);
+  background: var(--flowreel-bg);
+  color: var(--flowreel-fg);
+  font-family: var(--flowreel-font);
+}
+
+.flowreel-dialog::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+
+.flowreel-dialog-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.flowreel-dialog-title {
+  margin: 0;
+  line-height: 1.4;
+}
+
 .flowreel-highlight,
 .flowreel-annotation {
   position: absolute;
@@ -229,7 +278,8 @@
 }
 
 @media print {
-  .flowreel-controls {
+  .flowreel-controls,
+  .flowreel-zoom {
     display: none;
   }
 }

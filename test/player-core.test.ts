@@ -1,7 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: LatentSpace Labs GmbH
 import { describe, expect, it } from 'vitest'
-import { formForWidth, loadFlow, percentBox, playerStrings, resolveVariant, slideOfText } from '../src/player/core.js'
+import {
+  formForViewport,
+  formForWidth,
+  loadFlow,
+  percentBox,
+  playerStrings,
+  resolveLocale,
+  resolveVariant,
+  slideOfText
+} from '../src/player/core.js'
 import { sampleManifest } from './samples.js'
 
 const index = {
@@ -37,6 +46,14 @@ describe('resolveVariant', () => {
     )
   })
 
+  it("serves a page's regional locale from frames published per language", () => {
+    // `de-CH` has no frames of its own: `de` serves it, not the fallback `fr`.
+    expect(
+      resolveVariant(index, { locale: 'de-CH', theme: 'light', form: 'desktop', fallbackLocale: 'fr' })
+    ).toMatchObject({ locale: 'de', variant: 'light-desktop' })
+    expect(resolveVariant(index, { locale: 'FR-ch', theme: 'light', form: 'mobile' })?.locale).toBe('fr')
+  })
+
   it('is null for an empty flow', () => {
     expect(resolveVariant({ variants: [] }, { locale: 'de', theme: 'light', form: 'desktop' })).toBeNull()
   })
@@ -48,6 +65,31 @@ describe('resolveVariant', () => {
         { locale: 'en', theme: 'dark', form: 'mobile' }
       )?.variant
     ).toBe('default')
+  })
+})
+
+describe('resolveLocale', () => {
+  it('matches exactly, then the primary language subtag, then a sibling region', () => {
+    expect(resolveLocale(['de', 'de-CH', 'fr'], 'de-CH')).toBe('de-CH')
+    expect(resolveLocale(['fr', 'de'], 'de-CH')).toBe('de')
+    expect(resolveLocale(['de-AT', 'fr'], 'de-CH')).toBe('de-AT')
+    expect(resolveLocale(['de-CH'], 'de')).toBe('de-CH')
+    expect(resolveLocale(['en-GB'], 'en_US')).toBe('en-GB')
+    expect(resolveLocale(['fr', 'it'], 'de-CH')).toBeNull()
+  })
+})
+
+describe('formForViewport', () => {
+  it('desktop from the breakpoint up, by media query; null without matchMedia (server render)', () => {
+    const queries: string[] = []
+    const mm = (wide: boolean) => (q: string) => {
+      queries.push(q)
+      return { matches: wide }
+    }
+    expect(formForViewport(640, mm(true))).toBe('desktop')
+    expect(formForViewport(960, mm(false))).toBe('mobile')
+    expect(queries).toEqual(['(min-width: 640px)', '(min-width: 960px)'])
+    expect(formForViewport(640, undefined)).toBeNull()
   })
 })
 

@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: LatentSpace Labs GmbH
 // @vitest-environment happy-dom
 import { createApp, h, nextTick } from 'vue'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FlowPlayer } from '../src/vue/FlowPlayer.js'
 import { sampleManifest } from './samples.js'
 
@@ -22,7 +22,16 @@ afterEach(() => {
   unmount?.()
   unmount = null
   document.body.innerHTML = ''
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
+
+async function settle(): Promise<void> {
+  for (let i = 0; i < 5; i++) {
+    await Promise.resolve()
+    await nextTick()
+  }
+}
 
 async function mount(props: Record<string, unknown>, data = files): Promise<HTMLElement> {
   const el = document.createElement('div')
@@ -136,5 +145,172 @@ describe('FlowPlayer', () => {
     )
     expect(v2.querySelector('.flowreel-placeholder')).not.toBeNull()
     expect(v2.querySelector('.flowreel-controls')).toBeNull()
+  })
+
+  it("shows each frame's recorded host, the host prop only for frames without one", async () => {
+    const manifest = sampleManifest()
+    const [, approach, outcome] = manifest.entries
+    if (approach?.kind !== 'approach' || outcome?.kind !== 'outcome') throw new Error('sample changed')
+    approach.host = 'console.example.ch'
+    approach.path = '/w/<id>'
+    outcome.host = 'www.partner.example'
+    const el = await mount(
+      { host: 'fallback.example' },
+      { ...files, '/flows/share/de/light-desktop/manifest.json': manifest }
+    )
+    await key(el, 'ArrowRight')
+    expect(q(el, '.flowreel-address').textContent).toBe('console.example.ch/w/<id>')
+    await key(el, 'ArrowRight')
+    expect(q(el, '.flowreel-address').textContent).toBe('www.partner.example/d/1')
+    await key(el, 'ArrowRight')
+    expect(q(el, '.flowreel-address').textContent).toBe('fallback.example/d/1')
+  })
+
+  it("passes the reader's locale to the link resolver", async () => {
+    const calls: unknown[][] = []
+    const el = await mount({
+      locale: 'fr-CH',
+      fallbackLocale: 'de',
+      linkResolver: (...args: unknown[]) => {
+        calls.push(args)
+        return '/fr/comment'
+      }
+    })
+    await key(el, 'End')
+    expect(q(el, '.flowreel-next').getAttribute('href')).toBe('/fr/comment')
+    expect(calls.at(-1)).toEqual(['comment', 'fr-CH'])
+  })
+
+  describe('form factor', () => {
+    const both = {
+      ...files,
+      '/flows/share/index.json': {
+        ...index,
+        variants: [...index.variants, { locale: 'de', variant: 'light-mobile', theme: 'light', form: 'mobile' }]
+      },
+      '/flows/share/de/light-mobile/manifest.json': { ...sampleManifest(), variant: 'light-mobile', form: 'mobile' }
+    }
+    const recording = (data: Record<string, unknown>) => {
+      const urls: string[] = []
+      return {
+        urls,
+        fetchJson: (url: string) => {
+          urls.push(url)
+          return Promise.resolve(data[url] ?? null)
+        }
+      }
+    }
+    const viewport = (wide: boolean) => {
+      const queries: string[] = []
+      vi.stubGlobal('matchMedia', (query: string) => {
+        queries.push(query)
+        return {
+          matches: query.includes('min-width') ? wide : false,
+          media: query,
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined
+        }
+      })
+      return queries
+    }
+
+    it('follows the viewport, not the width of a narrow text column', async () => {
+      // The player sits in a 500 px column on a wide screen: desktop frames.
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(500)
+      viewport(true)
+      const { urls, fetchJson } = recording(both)
+      await mount({ form: undefined, fetchJson }, both)
+      expect(urls.at(-1)).toBe('/flows/share/de/light-desktop/manifest.json')
+    })
+
+    it('picks mobile frames below the breakpoint, which is configurable', async () => {
+      const queries = viewport(false)
+      const { urls, fetchJson } = recording(both)
+      await mount({ form: undefined, formBreakpoint: 960, fetchJson }, both)
+      expect(queries).toContain('(min-width: 960px)')
+      expect(urls.at(-1)).toBe('/flows/share/de/light-mobile/manifest.json')
+    })
+
+    it('an explicit form prop wins over the viewport', async () => {
+      viewport(false)
+      const { urls, fetchJson } = recording(both)
+      await mount({ form: 'desktop', fetchJson }, both)
+      expect(urls.at(-1)).toBe('/flows/share/de/light-desktop/manifest.json')
+    })
+  })
+
+  describe('enlarged frame', () => {
+    const open = async (el: HTMLElement): Promise<HTMLElement> => {
+      await key(el, 'ArrowRight')
+      const zoom = q(el, '.flowreel-zoom')
+      zoom.focus()
+      zoom.click()
+      await settle()
+      return zoom
+    }
+
+    it('a keyboard-reachable button over the frame opens a labelled modal dialog', async () => {
+      const el = await mount({})
+      expect(el.querySelector('dialog')).toBeNull()
+      const zoom = await open(el)
+      expect(zoom.tagName).toBe('BUTTON')
+      expect(zoom.getAttribute('aria-label')).toBe('Schritt vergrößern: Auf Teilen klicken')
+      expect(zoom.getAttribute('aria-haspopup')).toBe('dialog')
+      const dialog = q(el, 'dialog.flowreel-dialog') as HTMLDialogElement
+      expect(dialog.open).toBe(true)
+      const title = q(el, `#${dialog.getAttribute('aria-labelledby') ?? 'none'}`)
+      expect(title.textContent).toBe('Schritt 2 von 4: Auf Teilen klicken')
+      const image = dialog.querySelector('img')
+      expect(image?.getAttribute('alt')).toBe('Auf Teilen klicken')
+      expect(image?.getAttribute('src')).toBe('/flows/share/de/light-desktop/01.webp')
+      expect(document.activeElement?.textContent).toBe('Schließen')
+    })
+
+    it('Escape closes it and returns focus to the frame', async () => {
+      const el = await mount({})
+      const zoom = await open(el)
+      q(el, 'dialog').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      await settle()
+      expect(el.querySelector('dialog')).toBeNull()
+      expect(document.activeElement).toBe(zoom)
+      // The slideshow did not move.
+      expect(q(el, '.flowreel-caption').textContent).toContain('Schritt 2 von 4')
+    })
+
+    it('keeps focus inside and keys do not drive the slideshow behind it', async () => {
+      const el = await mount({})
+      await open(el)
+      const dialog = q(el, 'dialog')
+      const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+      dialog.dispatchEvent(tab)
+      expect(tab.defaultPrevented).toBe(true)
+      expect(dialog.contains(document.activeElement)).toBe(true)
+      dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+      await settle()
+      expect(q(el, '.flowreel-caption').textContent).toContain('Schritt 2 von 4')
+    })
+
+    it('the close button and a backdrop click close it', async () => {
+      const el = await mount({})
+      await open(el)
+      ;(document.activeElement as HTMLElement).click()
+      await settle()
+      expect(el.querySelector('dialog')).toBeNull()
+      await open(el)
+      q(el, 'dialog').click()
+      await settle()
+      expect(el.querySelector('dialog')).toBeNull()
+    })
+
+    it('list mode frames can be enlarged too', async () => {
+      const el = await mount({})
+      q(el, '.flowreel-mode').click()
+      await nextTick()
+      const zooms = el.querySelectorAll<HTMLElement>('.flowreel-list .flowreel-zoom')
+      expect(zooms).toHaveLength(3)
+      zooms[1]?.click()
+      await settle()
+      expect(q(el, 'dialog img').getAttribute('alt')).toBe('Der Link ist kopiert.')
+    })
   })
 })

@@ -8,11 +8,15 @@ import type { App } from 'vue'
 import { FlowPlayer } from './FlowPlayer.js'
 
 export { FlowPlayer }
+export type { LinkResolver } from './FlowPlayer.js'
 export {
+  DEFAULT_FORM_BREAKPOINT,
   PLAYER_STRINGS,
+  formForViewport,
   formForWidth,
   loadFlow,
   playerStrings,
+  resolveLocale,
   resolveVariant,
   type FetchJson,
   type LoadResult,
