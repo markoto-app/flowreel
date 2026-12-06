@@ -37,6 +37,7 @@ Outside the repository: the GitHub repository name, the npm package, the
 - `README.md`: product name, install URL, imports, CLI
 - `RENAME.md`: this list
 - `SECURITY.md`
+- `docs/design.md`
 - `docs/maintainers.md`
 - `package.json`: `name`, `bin`, repository URLs
 - `scripts/smoke.sh`
