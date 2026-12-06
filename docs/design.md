@@ -22,12 +22,20 @@ The choices behind flowreel 0.1, in short. Details live in the code and its test
 - **The player adapts to the reader.** Locales resolve exactly, then by primary language
   subtag (`de-CH` → `de`), then the fallback; the form factor follows the viewport
   (`matchMedia`, configurable breakpoint, SSR-safe), not the player's width; any frame can be
-  enlarged in an accessible modal dialog.
+  enlarged in an accessible modal dialog that fits it to the viewport in both dimensions.
+- **The host names the player.** An explicit `title` (in VitePress: the page title) wins over
+  the manifest's; manifests carry a per-locale flow title when the caption catalog translates it.
+- **Built-in strings follow typography and region.** Looked up by exact locale, then language;
+  `de-CH` writes "ss"; French puts a narrow no-break space before the colon.
 - **The VitePress entry imports no `vitepress`.** The theme passes `useData` in, so
   VitePress's server build can load the package from `node_modules` without `ssr.noExternal`.
 - **Publishing is neutral.** `flowreel publish` mirrors the latest green run into a
   directory; what serves it (a docs image, a commit, object storage) is the project's
-  choice. `--git-friendly` replaces a frame only when it differs visibly.
+  choice. A byte-identical frame is never rewritten (content hash); `--git-friendly` also
+  keeps a frame whose new bytes look the same.
+- **Display hosts can be strict.** An unmapped host then fails the recording instead of
+  publishing a test address; the config is loaded by publish/check too, so environment-derived
+  hosts go in a function.
 - **A flow's identity** is the slug of its test title unless an explicit id is set;
   duplicates fail the run.
 - **Clicks record two frames** (approach and outcome), enforced by types. A highlight

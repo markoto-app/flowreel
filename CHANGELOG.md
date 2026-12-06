@@ -6,6 +6,91 @@ the API. The manifest schema has its own version (currently 3).
 
 ## [Unreleased]
 
+## [0.1.0-next.2] - 2026-12-06
+
+Fixes the second round of adopter reports. The manifest stays schema version
+3 (one new optional field, `titleKey`); players of earlier pre-releases still
+read new manifests.
+
+### Breaking
+
+- **An explicit `title` names the player.** `<FlowPlayer title="…">` is now the
+  accessible name also after the manifest loaded (before, the manifest's title
+  replaced it). Without `title` the manifest's title is used, as before.
+- **VitePress: the page title is the default title.** `VitePressData` (what
+  `useData` must return) gains `page` (`{ title }`); VitePress's own `useData`
+  has it, hand-written stubs need it. Players on VitePress pages are now named
+  after the page; `title: 'flow'` restores the manifest's title, a `title`
+  attribute on one embed wins over both.
+- **Flow titles translate through the catalog.** The recorder looks up
+  `title.<flow id>` (`captions.titleKey`) in the locale's catalog, the source
+  locale's included; a catalog that already holds such keys changes manifest
+  titles, and `index.json` takes the title of its first variant in sort order,
+  which may now be a translation. `captions.titleKey: false` turns it off.
+- **A `displayHosts` function that throws fails the recording.** Before, the
+  error was swallowed and the frame stored no host.
+- **Player strings.** `PlayerStrings` gains the required key `captioned`
+  (`'{label}: {text}'`); code building a complete `PlayerStrings` object must
+  add it (overrides are partial and unaffected). The step label and the
+  caption are joined through it, so French reads `Étape 1 sur 15 : …` with a
+  narrow no-break space (U+202F). `playerStrings` resolves the exact locale,
+  then the language: `de-CH` and `de-LI` now get Swiss strings
+  (`Schliessen`, `Schritt vergrössern`). The German loading text keeps its
+  ellipsis on the line (no-break space). `PLAYER_STRINGS` has the keys
+  `de-CH` and `de-LI`. The VitePress `strings` option is matched to the
+  page's full `lang` first, then its language.
+- **Publish statistics.** `SyncStats` (and `PublishResult.frames`, the
+  `--json` output) gains `unchanged`: byte-identical frames (same SHA-256) are
+  no longer rewritten or counted as `replaced` (mirror mode) or `kept`
+  (git-friendly mode). The Markdown summary has a row per count.
+- **`flowProjects` typing.** `FlowProjectsOptions` is generic over the
+  locales; a `browserLocale` map may only name recorded locales (a key outside
+  `locales` is a type error).
+
+### Added
+
+- Config `displayHostsStrict`: a host `displayHosts` does not map fails the
+  recording with a message naming the host and the config file. The docs say
+  that `publish` and `check` load the config without the recording
+  environment, so hosts from environment variables belong in a function.
+- Config `captions.titleKey` (default `title.{id}`); manifest `titleKey`;
+  `check` reports a translated title missing in another locale;
+  `resolveFlowTitle`, `titleKeyOf`.
+- VitePress option `title` (`'page'` | `'flow'`).
+- Player: the enlarged frame fits the viewport in both dimensions (header
+  and address bar visible, aspect ratio kept, never upscaled, refitted on
+  resize) and the page behind does not scroll; `fitFrame` and `DIALOG_MARGIN`
+  in `flowreel/player`. Strings `captioned`, locales `de-CH`, `de-LI`;
+  `captionedText`.
+- `flowProjects` accepts a readonly `locales` array; `browserLocale` and
+  `perLocale` functions receive the literal locale type.
+- Publish: `contentHash`; frames reported as unchanged, kept, replaced, added
+  and removed.
+
+### Migrating
+
+1. VitePress theme: drop a wrapper component that passed `page.title` and
+   register the player directly:
+   `enhanceAppWithFlowPlayer(app, { useData, base, fallbackLocale, formBreakpoint, routes })`.
+   Keep `title="…"` on an embed only where it should differ from the page.
+   A `useData` stub (tests) must return `page: ref({ title })`.
+2. `displayHosts`: a function that throws on an unknown host now fails the
+   flow as intended. Prefer returning `undefined` for unknown hosts and
+   setting `displayHostsStrict: true`; the message then names the host and
+   the config file.
+3. `flowProjects`: pass a readonly locale tuple directly
+   (`locales: FLOW_LOCALES`, no spread) and drop `locale as …` casts in
+   `perLocale`.
+4. Localised flow titles (optional): add `title.<flow id>` (or your
+   `captions.titleKey` template, e.g. `console.{id}.title`) to each
+   catalog, the source locale's too when test titles are written in another
+   language; `check` then wants every locale. Re-record to get them into
+   manifests.
+5. Code reading `frames` from `publish --json` or `PublishResult`: add
+   `unchanged`; `replaced` now counts only frames whose bytes changed.
+6. Drop player `strings` overrides that only replaced "ß" for Swiss pages, or
+   that added a no-break space to French labels.
+
 ## [0.1.0-next.1] - 2026-12-06
 
 Fixes the defects the first adopter reported. The manifest stays schema

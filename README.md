@@ -25,7 +25,7 @@ Until the first npm release, install the tarball attached to a
 [GitHub pre-release](https://github.com/markoto-app/flowreel/releases):
 
 ```bash
-npm install --save-dev https://github.com/markoto-app/flowreel/releases/download/v0.1.0-next.1/flowreel-0.1.0-next.1.tgz
+npm install --save-dev https://github.com/markoto-app/flowreel/releases/download/v0.1.0-next.2/flowreel-0.1.0-next.2.tgz
 # or: bun add -d <same URL>
 ```
 
@@ -48,11 +48,16 @@ export default defineConfig({
   queryAllowlist: ['tab'], // query parameters the address bar may show (default none)
   idPatterns: [{ pattern: /\/w\/[a-z0-9]{8}/g, replacement: '/w/<id>' }], // applied to the stored path
   displayHosts: { '127.0.0.1:3000': 'app.example.com' }, // address-bar host per recorded host
+  displayHostsStrict: true, // an unmapped host fails the recording (default false: shown as recorded)
   docs: { dir: 'docs', routePrefix: '/' }, // where pages embed flows
   publish: { dir: 'docs/public/flows' }
   // suite: 'console', // only when several suites publish into one directory (see the publisher)
 })
 ```
+
+The recorder, `flowreel publish` and `flowreel check` all load this file;
+publish and check run without your test servers' environment, so compute
+nothing at load time that needs it (see `displayHosts` below).
 
 `playwright.config.ts`: one project per locale × variant.
 
@@ -81,6 +86,10 @@ export default defineConfig<FlowProjectOptions>({
   })
 })
 ```
+
+`locales` may be a readonly tuple (`LOCALES = ['de', 'fr'] as const`); the
+`browserLocale` map and the `browserLocale`/`perLocale` functions are then
+typed with its locales (`'de' | 'fr'`).
 
 Each project is named `<locale>-<variant>` and records with its own browser
 locale (`navigator.language`, `Accept-Language`). Precedence, lowest first:
@@ -194,9 +203,20 @@ such as spinners are not waited for), then your `settle(page)` hook.
 - **Address bar**: `path` is the page path with only allow-listed query
   parameters, after `idPatterns` (`/a/<id>`, not the run's random id); `host`
   is the page's host after `displayHosts` (a map by `host:port` or hostname,
-  or a function; null hides it; unmapped hosts show as recorded). A spawned
-  actor on another origin gets its own host. `shot(…, { addressBar })`
-  replaces the path and shows no host.
+  or a function; null hides it; unmapped hosts show as recorded, or fail the
+  recording with `displayHostsStrict: true`; a function that throws fails it
+  too). A spawned actor on another origin gets its own host.
+  `shot(…, { addressBar })` replaces the path and shows no host.
+
+  When the recorded hosts come from the environment (test servers on
+  ephemeral ports), use a function that reads the environment when called:
+  `publish` and `check` load the same config without that environment, and a
+  map built at load time would see the variables unset.
+
+  ```ts
+  displayHosts: host => ({ [new URL(process.env.APP_URL ?? 'http://unset').host]: 'app.example.com' })[host],
+  displayHostsStrict: true
+  ```
 
 ### Failure signals
 
@@ -244,6 +264,15 @@ A single-locale suite may write plain strings. With several `locales`, write
 `<captions.dir>/<locale>.json` (flat, `{name}` interpolation). A missing
 translation uses the source text and warns; under `CI` it fails the flow.
 
+A flow's title (the manifest `title`, which players use as their accessible
+name) is the test title, unless the locale's catalog holds the flow's title
+key, `title.<flow id>` by default (`captions.titleKey: 'docs.{id}.title'`
+changes the template, `false` turns it off). The source locale's catalog is
+consulted too, so a suite whose test titles are in English but whose source
+language is German can add a `de.json` holding only titles. A translated
+title is recorded with its key (`titleKey`), and `check` then wants it in
+every other locale; untranslated titles never warn.
+
 ### Accessibility (opt-in)
 
 `flowOptions: { a11y: { tags?, include?, exclude?, mode?: 'fail' | 'report', allowlist?, snippets? } }`
@@ -269,6 +298,11 @@ for every flow); built-in embed syntaxes are `::flow{id="…"}`, `<Flow id="…"
 and `<FlowPlayer id="…">`, plus `docs.patterns`. `--git-friendly` keeps a
 published frame unless it changed visibly (markoto's pixel rule) and a
 manifest unless it changed beyond `idPatterns`, for frames committed to git.
+
+Frames are compared by content hash first: a byte-identical frame is left
+alone and counted as _unchanged_ (a republish of the same run rewrites
+nothing); the summary counts unchanged, kept (git-friendly: new bytes that
+look the same), replaced, added and removed frames separately.
 
 Output: a Markdown summary (also appended to `$GITHUB_STEP_SUMMARY`),
 `--summary FILE`, `--json FILE`, and GitHub annotations under Actions. Exit
@@ -326,7 +360,10 @@ Props: `id`, `base` (default `/flows`), `locale` (the reader's, e.g. `de-CH`),
 host for frames that recorded none), `strings`, `linkResolver(slug, locale)`,
 `syncUrl` (`?slide-<id>=N`, off by default), `lazy` (fetch when scrolled into
 view, default on), `autoplay` (ms per step; 0 = no autoplay, the default; never
-starts by itself, never under `prefers-reduced-motion`), `title`, `fetchJson`.
+starts by itself, never under `prefers-reduced-motion`), `title` (the
+player's accessible name and the placeholder's title; when unset, the
+manifest's title, which is the flow title in the frames' locale, else the
+flow id), `fetchJson`.
 
 It fetches `index.json`, picks the locale (an exact match, else the primary
 language subtag, so `de-CH` finds frames published as `de`, else the fallback
@@ -338,8 +375,11 @@ a server render never touches `window`. Each frame's address bar shows the
 host it recorded.
 
 Enlarging: a button over every frame (click, or Enter/Space once focused)
-opens it at full size, scaled down only where the screen is narrower, in a
-modal `<dialog>` labelled by the step's caption. Focus moves to its close
+opens it at its natural size, scaled down to fit the viewport in both
+dimensions with the header and address bar visible (aspect ratio kept, never
+scaled up; refitted on resize; `fitFrame` in `flowreel/player`), in a modal
+`<dialog>` labelled by the step's caption. The page behind does not scroll
+while it is open. Focus moves to its close
 button and stays inside; Escape, the close button or a click on the backdrop
 close it and return focus to the frame. The button is absolutely placed, so
 nothing shifts.
@@ -349,10 +389,14 @@ Home/End, Space plays and pauses when autoplay is offered; the caption is a
 polite live region announcing "Step n of N"; frames are decorative because the
 caption carries the meaning; "Show all steps as a list" renders every step as
 an image described by its caption, readable without the slideshow and
-printable. Built-in strings: de, fr, it, en (others fall back to English),
-overridable per key (`previous`, `next`, `play`, `pause`, `slideOf`,
+printable. Built-in strings: de, de-CH and de-LI ("ss" for "ß"), fr, it, en,
+looked up by the exact locale, then its language (`de-AT` → `de`), else
+English; overridable per key (`previous`, `next`, `play`, `pause`, `slideOf`,
 `showList`, `showSlides`, `tryNext`, `loading`, `unavailable`, `slide`,
-`player`, `enlarge`, `close`).
+`player`, `enlarge`, `close`, `captioned`). `captioned` joins a label and a
+text (`'{label}: {text}'`, French `'{label}\u202F: {text}'` with a narrow
+no-break space before the colon): the caption's screen-reader prefix, the
+enlarged frame's title and the enlarge button's label.
 
 VitePress (`.vitepress/theme/index.ts`):
 
@@ -376,10 +420,15 @@ export default {
 ```
 
 Then `<FlowPlayer id="publish-a-widget" />` in any page; the page language
-(`lang`, e.g. `de-CH`, matched to frames published as `de`) and VitePress's
-dark mode are passed in. Options: `useData`, `base`, `host`, `fallbackLocale`,
+(`lang`, e.g. `de-CH`, matched to frames published as `de`; the built-in
+strings use it whole, so a `de-CH` page reads "Schliessen"), the page title
+(the player's accessible name and placeholder title) and VitePress's dark
+mode are passed in. `<FlowPlayer id="…" title="…" />` overrides the title for
+one embed. Options: `useData`, `base`, `host`, `fallbackLocale`,
 `formBreakpoint`, `routes` (a map, or a function of the flow id and the page's
-`lang`), `strings` (per language or for all), `name`.
+`lang`), `strings` (per locale, matched to the page's `lang` exactly, then by
+language; or for all), `title` (`'page'`, the default, or `'flow'` for the
+manifest's localised flow title), `name`.
 
 The theme passes `useData` in, so `flowreel/vitepress` imports nothing from
 `vitepress` and the server build loads it from `node_modules` as is: no
