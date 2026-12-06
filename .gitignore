@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+*.tgz
+flowreel-output/
+selftest/.output/
+selftest/.published/
+test-results/
+playwright-report/
+.DS_Store
+.test-results/
+selftest/.test-results/
+smoke/.test-results/

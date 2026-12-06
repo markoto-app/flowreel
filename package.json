@@ -1,0 +1,93 @@
+{
+  "name": "flowreel",
+  "version": "0.1.0-next.0",
+  "description": "Playwright flows that double as step-by-step documentation",
+  "license": "Apache-2.0",
+  "author": "LatentSpace Labs GmbH",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/markoto-app/flowreel.git"
+  },
+  "homepage": "https://github.com/markoto-app/flowreel#readme",
+  "bugs": "https://github.com/markoto-app/flowreel/issues",
+  "keywords": [
+    "playwright",
+    "documentation",
+    "screenshots",
+    "e2e",
+    "flows"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22.14"
+  },
+  "bin": {
+    "flowreel": "./dist/cli/main.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./playwright": {
+      "types": "./dist/playwright/index.d.ts",
+      "default": "./dist/playwright/index.js"
+    },
+    "./publish": {
+      "types": "./dist/publish/index.d.ts",
+      "default": "./dist/publish/index.js"
+    },
+    "./manifest.schema.json": "./schema/manifest.schema.json",
+    "./index.schema.json": "./schema/index.schema.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src",
+    "schema",
+    "NOTICE",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "schema": "node scripts/generate-schema.mjs",
+    "schema:check": "node scripts/generate-schema.mjs --check",
+    "selftest": "playwright test -c selftest && node selftest/verify.mjs",
+    "smoke": "bash scripts/smoke.sh",
+    "prepack": "npm run clean && npm run build"
+  },
+  "peerDependencies": {
+    "@axe-core/playwright": ">=4.10 <5",
+    "@playwright/test": ">=1.55 <2"
+  },
+  "peerDependenciesMeta": {
+    "@axe-core/playwright": {
+      "optional": true
+    }
+  },
+  "dependencies": {
+    "jiti": "^2.7.0",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.2",
+    "@types/node": "26.6.11",
+    "eslint": "10.16.0",
+    "eslint-config-prettier": "10.1.9",
+    "globals": "17.15.0",
+    "prettier": "3.10.2",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2"
+  }
+}

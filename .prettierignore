@@ -1,0 +1,10 @@
+dist
+coverage
+flowreel-output
+selftest/.output
+selftest/.published
+test-results
+playwright-report
+package-lock.json
+LICENSE
+schema/*.json
