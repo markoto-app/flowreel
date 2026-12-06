@@ -33,6 +33,7 @@ import { NAME } from '../name.js'
 import {
   DEFAULT_FORM_BREAKPOINT,
   DIALOG_MARGIN,
+  captionedText,
   defaultFetchJson,
   fitFrame,
   formForViewport,
@@ -482,7 +483,7 @@ export const FlowPlayer = defineComponent({
             h(
               'p',
               { id: titleId, class: `${CLASS}-dialog-title` },
-              `${slideOfText(strings.value, index + 1, total.value)}: ${slideText(slide)}`
+              captionedText(strings.value, slideOfText(strings.value, index + 1, total.value), slideText(slide))
             ),
             h(
               'button',
@@ -544,6 +545,7 @@ export const FlowPlayer = defineComponent({
       } else {
         const slide = slides.value[current.value]
         const label = slideOfText(s, current.value + 1, total.value)
+        const [before = '', after = ''] = captionedText(s, label, '\u0000').split('\u0000')
         if (slide) {
           children.push(
             h('div', { class: `${CLASS}-stage`, role: 'group', 'aria-roledescription': s.slide, 'aria-label': label }, [
@@ -556,8 +558,10 @@ export const FlowPlayer = defineComponent({
           )
           children.push(
             h('p', { class: `${CLASS}-caption`, 'aria-live': 'polite' }, [
-              h('span', { class: `${CLASS}-sr` }, `${label}: `),
-              slide.kind === 'narration' ? '' : slideText(slide)
+              // The label and its separator are for screen readers; the caption is visible.
+              h('span', { class: `${CLASS}-sr` }, before),
+              slide.kind === 'narration' ? '' : slideText(slide),
+              after ? h('span', { class: `${CLASS}-sr` }, after) : null
             ])
           )
         }

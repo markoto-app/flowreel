@@ -117,6 +117,24 @@ describe('enhanceAppWithFlowPlayer', () => {
     byFlow.unmount()
   })
 
+  it("picks strings by the page's full language, then its language", async () => {
+    const strings = { 'de-CH': { next: 'Weiter (CH)' }, de: { next: 'Weiter' } }
+    const swiss = await mountPlayer({ strings })
+    expect(swiss.el.querySelector('[aria-label="Weiter (CH)"]')).not.toBeNull()
+    // The built-in de-CH strings: no ß.
+    swiss.el
+      .querySelector('.flowreel-player')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    await nextTick()
+    expect(swiss.el.querySelector('.flowreel-zoom')?.getAttribute('aria-label')).toMatch(/^Schritt vergrössern/)
+    swiss.unmount()
+    lang.value = 'de-AT'
+    const austrian = await mountPlayer({ strings })
+    expect(austrian.el.querySelector('[aria-label="Weiter"]')).not.toBeNull()
+    austrian.unmount()
+    lang.value = 'de-CH'
+  })
+
   it('refuses to register without useData', () => {
     const app = createApp({ render: () => null })
     expect(() => {

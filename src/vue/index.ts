@@ -12,6 +12,8 @@ export type { LinkResolver } from './FlowPlayer.js'
 export {
   DEFAULT_FORM_BREAKPOINT,
   PLAYER_STRINGS,
+  captionedText,
+  fitFrame,
   formForViewport,
   formForWidth,
   loadFlow,

@@ -2,11 +2,13 @@
 // SPDX-FileCopyrightText: LatentSpace Labs GmbH
 import { describe, expect, it } from 'vitest'
 import {
+  PLAYER_STRINGS,
   fitFrame,
   formForViewport,
   formForWidth,
   loadFlow,
   percentBox,
+  captionedText,
   playerStrings,
   resolveLocale,
   resolveVariant,
@@ -164,6 +166,38 @@ describe('geometry and strings', () => {
     expect(playerStrings('rm').next).toBe('Next step')
     expect(playerStrings('fr', { next: 'Suite' }).next).toBe('Suite')
     expect(slideOfText(playerStrings('it'), 2, 5)).toBe('Passo 2 di 5')
+  })
+
+  it('resolves the exact locale, then the language: de-CH and de-LI write ss, not ß', () => {
+    expect(playerStrings('de-CH').close).toBe('Schliessen')
+    expect(playerStrings('de-ch').enlarge).toBe('Schritt vergrössern')
+    expect(playerStrings('de-LI').close).toBe('Schliessen')
+    expect(playerStrings('de-AT').close).toBe('Schließen')
+    expect(playerStrings('de').close).toBe('Schließen')
+    for (const [locale, strings] of Object.entries(PLAYER_STRINGS)) {
+      if (locale === 'de-CH' || locale === 'de-LI') expect(Object.values(strings).join(' '), locale).not.toContain('ß')
+    }
+  })
+
+  it('joins a label and a text with the typography of each language', () => {
+    // French: a narrow no-break space (U+202F) before the colon.
+    expect(captionedText(playerStrings('fr'), slideOfText(playerStrings('fr'), 1, 15), 'Ouvrir')).toBe(
+      'Étape 1 sur 15\u202F: Ouvrir'
+    )
+    expect(captionedText(playerStrings('fr-CH'), 'Étape 1 sur 15', 'Ouvrir')).toBe('Étape 1 sur 15\u202F: Ouvrir')
+    expect(captionedText(playerStrings('de'), 'Schritt 1 von 15', 'Öffnen')).toBe('Schritt 1 von 15: Öffnen')
+    expect(captionedText(playerStrings('en'), 'Step 1 of 15', 'Open')).toBe('Step 1 of 15: Open')
+    expect(captionedText(playerStrings('it'), 'Passo 1 di 15', 'Apri')).toBe('Passo 1 di 15: Apri')
+  })
+
+  it('built-in strings keep their typography: no straight apostrophes, no space-separated ellipsis that can wrap', () => {
+    for (const [locale, strings] of Object.entries(PLAYER_STRINGS)) {
+      for (const [key, text] of Object.entries(strings)) {
+        expect(text, `${locale}.${key}`).not.toMatch(/'/)
+        expect(text, `${locale}.${key}`).not.toMatch(/ …|\.\.\./)
+        expect(text, `${locale}.${key}`).not.toMatch(/ [:;!?]/)
+      }
+    }
   })
 })
 

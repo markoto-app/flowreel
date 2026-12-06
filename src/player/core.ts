@@ -219,9 +219,46 @@ export interface PlayerStrings {
   enlarge: string
   /** Label of the button that closes the enlarged frame. */
   close: string
+  /**
+   * A label followed by a text, as in "Step 2 of 5: Click Save" (the caption's
+   * screen-reader prefix, the enlarged frame's title, the enlarge button);
+   * `{label}` and `{text}` are replaced. French puts a narrow no-break space
+   * before the colon.
+   */
+  captioned: string
 }
 
-export const PLAYER_STRINGS: Readonly<Record<'en' | 'de' | 'fr' | 'it', PlayerStrings>> = {
+const DE: PlayerStrings = {
+  previous: 'Vorheriger Schritt',
+  next: 'Nächster Schritt',
+  play: 'Abspielen',
+  pause: 'Anhalten',
+  slideOf: 'Schritt {n} von {total}',
+  showList: 'Alle Schritte als Liste zeigen',
+  showSlides: 'Als Diashow zeigen',
+  tryNext: 'Als Nächstes',
+  // A no-break space keeps the ellipsis on the word's line.
+  loading: 'Die Anleitung wird geladen\u00A0…',
+  unavailable: 'Diese Anleitung ist noch nicht verfügbar.',
+  slide: 'Schritt',
+  player: 'Anleitung',
+  enlarge: 'Schritt vergrößern',
+  close: 'Schließen',
+  captioned: '{label}: {text}'
+}
+
+/** Swiss (and Liechtenstein) German: "ss" for "ß". */
+const DE_CH: PlayerStrings = {
+  ...DE,
+  enlarge: 'Schritt vergrössern',
+  close: 'Schliessen'
+}
+
+/**
+ * Built-in strings by locale. `playerStrings` resolves the exact locale first,
+ * then its language (`de-AT` → `de`), then English.
+ */
+export const PLAYER_STRINGS: Readonly<Record<'en' | 'de' | 'de-CH' | 'de-LI' | 'fr' | 'it', PlayerStrings>> = {
   en: {
     previous: 'Previous step',
     next: 'Next step',
@@ -236,24 +273,12 @@ export const PLAYER_STRINGS: Readonly<Record<'en' | 'de' | 'fr' | 'it', PlayerSt
     slide: 'step',
     player: 'walkthrough',
     enlarge: 'Enlarge step',
-    close: 'Close'
+    close: 'Close',
+    captioned: '{label}: {text}'
   },
-  de: {
-    previous: 'Vorheriger Schritt',
-    next: 'Nächster Schritt',
-    play: 'Abspielen',
-    pause: 'Anhalten',
-    slideOf: 'Schritt {n} von {total}',
-    showList: 'Alle Schritte als Liste zeigen',
-    showSlides: 'Als Diashow zeigen',
-    tryNext: 'Als Nächstes',
-    loading: 'Die Anleitung wird geladen …',
-    unavailable: 'Diese Anleitung ist noch nicht verfügbar.',
-    slide: 'Schritt',
-    player: 'Anleitung',
-    enlarge: 'Schritt vergrößern',
-    close: 'Schließen'
-  },
+  de: DE,
+  'de-CH': DE_CH,
+  'de-LI': DE_CH,
   fr: {
     previous: 'Étape précédente',
     next: 'Étape suivante',
@@ -268,7 +293,9 @@ export const PLAYER_STRINGS: Readonly<Record<'en' | 'de' | 'fr' | 'it', PlayerSt
     slide: 'étape',
     player: 'guide',
     enlarge: 'Agrandir l’étape',
-    close: 'Fermer'
+    close: 'Fermer',
+    // U+202F NARROW NO-BREAK SPACE before the colon.
+    captioned: '{label}\u202F: {text}'
   },
   it: {
     previous: 'Passo precedente',
@@ -284,15 +311,25 @@ export const PLAYER_STRINGS: Readonly<Record<'en' | 'de' | 'fr' | 'it', PlayerSt
     slide: 'passo',
     player: 'guida',
     enlarge: 'Ingrandisci il passo',
-    close: 'Chiudi'
+    close: 'Chiudi',
+    captioned: '{label}: {text}'
   }
 }
 
-/** Built-in strings for `locale` (by language, English otherwise), overridden key by key. */
+/**
+ * Built-in strings for `locale`, overridden key by key: the exact locale
+ * (`de-CH`), else its language (`de-AT` → `de`), as `resolveLocale` matches;
+ * English otherwise.
+ */
 export function playerStrings(locale: string, overrides: Partial<PlayerStrings> = {}): PlayerStrings {
-  const lang = locale.toLowerCase().split(/[-_]/)[0] ?? 'en'
-  const base = lang in PLAYER_STRINGS ? PLAYER_STRINGS[lang as keyof typeof PLAYER_STRINGS] : PLAYER_STRINGS.en
-  return { ...base, ...overrides }
+  const builtIn = PLAYER_STRINGS as Readonly<Record<string, PlayerStrings>>
+  const key = resolveLocale(Object.keys(builtIn), locale)
+  return { ...((key ? builtIn[key] : undefined) ?? PLAYER_STRINGS.en), ...overrides }
+}
+
+/** `strings.captioned` with its label and text: "Step 2 of 5: Click Save". */
+export function captionedText(strings: PlayerStrings, label: string, text: string): string {
+  return strings.captioned.replace('{label}', label).replace('{text}', text)
 }
 
 export function slideOfText(strings: PlayerStrings, n: number, total: number): string {

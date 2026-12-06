@@ -87,6 +87,11 @@ describe('FlowPlayer', () => {
     expect(q(el, '.flowreel-player').getAttribute('aria-label')).toBe('Ein Dokument teilen')
   })
 
+  it('French captions put a narrow no-break space before the colon', async () => {
+    const el = await mount({ locale: 'fr-CH' })
+    expect(q(el, '.flowreel-caption .flowreel-sr').textContent).toBe('Étape 1 sur 4\u202F: ')
+  })
+
   it('moves with the arrow keys, Home and End', async () => {
     const el = await mount({})
     await key(el, 'ArrowRight')

@@ -26,7 +26,7 @@
 // import graph to `vue` alone).
 
 import { defineComponent, h, type App, type Component, type Ref } from 'vue'
-import type { PlayerStrings } from '../player/core.js'
+import { resolveLocale, type PlayerStrings } from '../player/core.js'
 import { FlowPlayer } from '../vue/FlowPlayer.js'
 
 /** The part of VitePress's `useData()` the player reads. */
@@ -50,7 +50,10 @@ export interface VitePressFlowOptions {
   formBreakpoint?: number
   /** "Try next" targets: flow id → page route; or a function of the flow id and the page's language (`lang`, e.g. `de-CH`). */
   routes?: Record<string, string> | ((slug: string, locale: string) => string | null)
-  /** Overrides of the built-in player strings, per language (`de`, `fr`, …) or for all. */
+  /**
+   * Overrides of the built-in player strings, per locale (`de-CH`, `de`, `fr`, …;
+   * the page's `lang` matched exactly, then by language) or for all.
+   */
   strings?: Partial<PlayerStrings> | Record<string, Partial<PlayerStrings>>
   /**
    * The player's accessible name (and its placeholder's title): `page` (default)
@@ -86,8 +89,10 @@ export function createVitePressFlowPlayer(options: VitePressFlowOptions): Compon
       const { lang, isDark, page } = options.useData()
       return () => {
         const locale = lang.value || 'en'
-        const language = (locale.split(/[-_]/)[0] ?? locale).toLowerCase()
-        const strings = isPerLanguage(options.strings) ? options.strings[language] : options.strings
+        // Per locale: the page's full `lang` (`de-CH`), else its language (`de`).
+        const perLocale = isPerLanguage(options.strings) ? options.strings : null
+        const key = perLocale ? resolveLocale(Object.keys(perLocale), locale) : null
+        const strings = perLocale ? (key ? perLocale[key] : undefined) : options.strings
         const pageTitle = (options.title ?? 'page') === 'page' ? page.value.title : ''
         // FlowPlayer's props are typed; `attrs` passes the page's own (id, title, …) through unchecked.
         return h(
