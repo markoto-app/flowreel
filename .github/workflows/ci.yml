@@ -96,7 +96,7 @@ jobs:
 
   pack-smoke:
     name: Packed tarball in a ${{ matrix.pm }} project (Playwright ${{ matrix.playwright }})
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -104,10 +104,14 @@ jobs:
         include:
           - pm: npm
             playwright: 1.65.2
+            os: ubuntu-latest
           - pm: bun
             playwright: 1.65.2
+            os: ubuntu-latest
+          # The peer floor. Playwright 1.55 predates Ubuntu 26.04 (ubuntu-latest), so it runs on 24.04.
           - pm: npm
             playwright: 1.55.1
+            os: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
