@@ -1,6 +1,6 @@
 # flowreel: decisions for the owner
 
-Status: **open**. Nothing here is decided unless it says "Decided". This file
+Status: **decided** (see the table, the Delegated block and "Decided during the build" at the end). Originally: nothing here was decided unless it said "Decided". This file
 lists the choices flowreel needs before and during its first implementation,
 so the owner can answer them one by one. No code exists yet. No repository was
 created, nothing was pushed, nothing was published.
@@ -34,51 +34,51 @@ docs.npmjs.com/cli/v11/commands/npm-trust, playwright.dev/docs/test-fixtures.
 
 Answers given through the question tool; each closes the section of the same id.
 
-| Id | Decision (2026-12-05) |
-|---|---|
-| A1 | One package with subpath exports |
-| A3 | ESM only, compiled `dist` (+ `src` shipped) |
-| A5 | Peer `@playwright/test >=1.55 <2`; axe, vue, vitepress, nuxt optional peers |
-| A7 | Plain `tsc`, TypeScript 6.0.x |
-| A11 | `flowreel.config.ts` for shared paths and URL scheme + Playwright option fixtures per project |
-| B1 | Fixed default `flowreel-output/`, overridable, never committed, variant directory emptied at test start |
-| B2 | markoto's layout `<slug>/<locale>/<variant>/NN.webp`, variant names open |
-| B3 | flowreel stays neutral: the publisher writes a directory; git-friendly sync as a flag |
-| B4 | Mirror of the latest green run; a failed variant keeps its last good output |
-| B5 | Lossless WebP by default, configurable |
-| B6 | markoto's sizes as the default (desktop 1280x800, mobile 390x720, 1x), configurable (owner's own wording; not the recommended "no defaults") |
-| B7 | Locale + free-form variant name; theme and form factor declared separately |
-| B9 | One zod schema, generated JSON Schema, manifest `version: 3`; the player checks with a small hand-written guard |
-| B11 | Slug of the test title by default, an explicit id overrides; duplicate ids detected |
-| C1 | `.passed` sentinel file |
-| A2 | npm name `flowreel`, unscoped; the owner claims it with a manual `0.0.0` placeholder publish |
+| Id      | Decision (2026-12-05)                                                                                                                                                                                                                                                                                                                                                                             |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A1      | One package with subpath exports                                                                                                                                                                                                                                                                                                                                                                  |
+| A3      | ESM only, compiled `dist` (+ `src` shipped)                                                                                                                                                                                                                                                                                                                                                       |
+| A5      | Peer `@playwright/test >=1.55 <2`; axe, vue, vitepress, nuxt optional peers                                                                                                                                                                                                                                                                                                                       |
+| A7      | Plain `tsc`, TypeScript 6.0.x                                                                                                                                                                                                                                                                                                                                                                     |
+| A11     | `flowreel.config.ts` for shared paths and URL scheme + Playwright option fixtures per project                                                                                                                                                                                                                                                                                                     |
+| B1      | Fixed default `flowreel-output/`, overridable, never committed, variant directory emptied at test start                                                                                                                                                                                                                                                                                           |
+| B2      | markoto's layout `<slug>/<locale>/<variant>/NN.webp`, variant names open                                                                                                                                                                                                                                                                                                                          |
+| B3      | flowreel stays neutral: the publisher writes a directory; git-friendly sync as a flag                                                                                                                                                                                                                                                                                                             |
+| B4      | Mirror of the latest green run; a failed variant keeps its last good output                                                                                                                                                                                                                                                                                                                       |
+| B5      | Lossless WebP by default, configurable                                                                                                                                                                                                                                                                                                                                                            |
+| B6      | markoto's sizes as the default (desktop 1280x800, mobile 390x720, 1x), configurable (owner's own wording; not the recommended "no defaults")                                                                                                                                                                                                                                                      |
+| B7      | Locale + free-form variant name; theme and form factor declared separately                                                                                                                                                                                                                                                                                                                        |
+| B9      | One zod schema, generated JSON Schema, manifest `version: 3`; the player checks with a small hand-written guard                                                                                                                                                                                                                                                                                   |
+| B11     | Slug of the test title by default, an explicit id overrides; duplicate ids detected                                                                                                                                                                                                                                                                                                               |
+| C1      | `.passed` sentinel file                                                                                                                                                                                                                                                                                                                                                                           |
+| A2      | npm name `flowreel`, unscoped; the owner claims it with a manual `0.0.0` placeholder publish                                                                                                                                                                                                                                                                                                      |
 | C2 + C3 | Failure signals are plugins: functions a project registers (given `page` and a `report()`), checked before every capture and at teardown. Two ship with flowreel and are on by default: uncaught page errors, and 5xx from the configured origins. Error toasts are NOT part of flowreel (owner: too specific); markoto writes its own signal. `console.error`, network errors, 4xx: not built in |
-| C4 | 5xx counts for a configured list of origins or URL patterns, default the baseURL |
-| C5 | Provider-outage skip kept; the error-code extractor is configurable |
-| C6 | With retries, the passing attempt's frames win; the variant directory is emptied per attempt; the summary names the flow as flaky |
-| C7 | A highlight or annotation target that is not found fails the flow; opt-out per call |
-| D1 | Both: `withFlow(baseTest, options)` and `test` from `flowreel/playwright` for `mergeTests` |
-| D2 | Names kept: fixture `flow`, types `Flow`, `ClickOpts`, `Manifest` |
-| D3 | markoto's verb set for 0.1, without toast-specific verbs: a general `expectSignal(name)` replaces `expectErrorToast` / `expectServerError` |
-| D4 | Two frames per click (approach, outcome), enforced by types, as markoto |
-| D5 | Targets as CSS selectors and Playwright locators, both |
-| D6 | Hero frame kept |
-| D7 | `spawn` returns `{ flow, page, context }` and accepts `newContext` options (e.g. `storageState`) |
-| D8 | Address bar shows the path; ids normalised through configurable patterns (settles B10 option 1); the player adds a configured host |
-| D9 | Cursor as markoto; tap point for touch variants after 0.1 |
-| D10 | Preparation: options (`colorMode`, `hideSelectors`, `localStorage`, `initScripts`) and a `preparePage(page, ctx)` hook |
-| D11 | Fixed configurable delay (default 150 ms) + a `settle(page)` hook; named-wait helpers as an optional export |
-| D12 | Download viewers (PDF/text) are NOT part of flowreel; they stay app code |
-| D13 | "Try next" links kept, resolved through a link resolver the project supplies; the publisher checks targets exist |
-| E1 | Both: plain strings for single-locale projects; keys with a source-language default required when a project has several locales |
-| E2 | One directory of flat JSON per locale for the whole suite, `{name}` interpolation only |
-| E3 | Missing translation: source text + warning locally, failure under CI; a CLI command lists missing keys |
-| E4 | Player strings: built-in catalogs de/fr/it/en (rm later), overridable by prop, or the host's i18n through the Nuxt/VitePress integration |
-| F1 | axe opt-in per project, run on outcome frames |
-| F2 | Default tags `wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa`; include/exclude configurable |
-| F3 | Configurable; default: a violation fails the flow, allowlist entries carry a reason and an expiry date |
-| F4 | Results in `a11y.json` next to the manifest + Playwright attachment |
-| Name | Owner, 2026-12-05 late: "Ich finde übrigens flowreel doch gut, lass uns den Namen nehmen": the name flowreel is final |
+| C4      | 5xx counts for a configured list of origins or URL patterns, default the baseURL                                                                                                                                                                                                                                                                                                                  |
+| C5      | Provider-outage skip kept; the error-code extractor is configurable                                                                                                                                                                                                                                                                                                                               |
+| C6      | With retries, the passing attempt's frames win; the variant directory is emptied per attempt; the summary names the flow as flaky                                                                                                                                                                                                                                                                 |
+| C7      | A highlight or annotation target that is not found fails the flow; opt-out per call                                                                                                                                                                                                                                                                                                               |
+| D1      | Both: `withFlow(baseTest, options)` and `test` from `flowreel/playwright` for `mergeTests`                                                                                                                                                                                                                                                                                                        |
+| D2      | Names kept: fixture `flow`, types `Flow`, `ClickOpts`, `Manifest`                                                                                                                                                                                                                                                                                                                                 |
+| D3      | markoto's verb set for 0.1, without toast-specific verbs: a general `expectSignal(name)` replaces `expectErrorToast` / `expectServerError`                                                                                                                                                                                                                                                        |
+| D4      | Two frames per click (approach, outcome), enforced by types, as markoto                                                                                                                                                                                                                                                                                                                           |
+| D5      | Targets as CSS selectors and Playwright locators, both                                                                                                                                                                                                                                                                                                                                            |
+| D6      | Hero frame kept                                                                                                                                                                                                                                                                                                                                                                                   |
+| D7      | `spawn` returns `{ flow, page, context }` and accepts `newContext` options (e.g. `storageState`)                                                                                                                                                                                                                                                                                                  |
+| D8      | Address bar shows the path; ids normalised through configurable patterns (settles B10 option 1); the player adds a configured host                                                                                                                                                                                                                                                                |
+| D9      | Cursor as markoto; tap point for touch variants after 0.1                                                                                                                                                                                                                                                                                                                                         |
+| D10     | Preparation: options (`colorMode`, `hideSelectors`, `localStorage`, `initScripts`) and a `preparePage(page, ctx)` hook                                                                                                                                                                                                                                                                            |
+| D11     | Fixed configurable delay (default 150 ms) + a `settle(page)` hook; named-wait helpers as an optional export                                                                                                                                                                                                                                                                                       |
+| D12     | Download viewers (PDF/text) are NOT part of flowreel; they stay app code                                                                                                                                                                                                                                                                                                                          |
+| D13     | "Try next" links kept, resolved through a link resolver the project supplies; the publisher checks targets exist                                                                                                                                                                                                                                                                                  |
+| E1      | Both: plain strings for single-locale projects; keys with a source-language default required when a project has several locales                                                                                                                                                                                                                                                                   |
+| E2      | One directory of flat JSON per locale for the whole suite, `{name}` interpolation only                                                                                                                                                                                                                                                                                                            |
+| E3      | Missing translation: source text + warning locally, failure under CI; a CLI command lists missing keys                                                                                                                                                                                                                                                                                            |
+| E4      | Player strings: built-in catalogs de/fr/it/en (rm later), overridable by prop, or the host's i18n through the Nuxt/VitePress integration                                                                                                                                                                                                                                                          |
+| F1      | axe opt-in per project, run on outcome frames                                                                                                                                                                                                                                                                                                                                                     |
+| F2      | Default tags `wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa`; include/exclude configurable                                                                                                                                                                                                                                                                                                         |
+| F3      | Configurable; default: a violation fails the flow, allowlist entries carry a reason and an expiry date                                                                                                                                                                                                                                                                                            |
+| F4      | Results in `a11y.json` next to the manifest + Playwright attachment                                                                                                                                                                                                                                                                                                                               |
+| Name    | Owner, 2026-12-05 late: "Ich finde übrigens flowreel doch gut, lass uns den Namen nehmen": the name flowreel is final                                                                                                                                                                                                                                                                             |
 
 ### Delegated (2026-12-05, late)
 
@@ -442,7 +442,7 @@ real code; everything else can be answered while the code grows.
 - **Question.** Which viewports, and are frames captured at 1x or 2x?
 - **markoto today.** Desktop 1280×800, mobile 390×720 with `isMobile` and
   `hasTouch` (`playwright.config.ts:33,46`), both from `devices['Desktop
-  Chrome']` (scale 1).
+Chrome']` (scale 1).
 - **Options.** (1) markoto's sizes at 1x: small files, slightly soft on HiDPI
   screens; (2) the same at 2x: crisp, about 4× the pixels and bytes; (3)
   flowreel ships no defaults, every project sets its own.
@@ -648,7 +648,7 @@ real code; everything else can be answered while the code grows.
   1. `withFlow(baseTest, options)` returns an extended `test` (report's
      sketch): works with any existing custom `test`.
   2. `import { test } from 'flowreel/playwright'` plus `mergeTests(appTest,
-     flowTest)`: idiomatic Playwright; options via `test.use()` / config.
+flowTest)`: idiomatic Playwright; options via `test.use()` / config.
   3. Both (2 built on top of 1).
 - **Recommendation.** 3.
 - **Depends on it.** A11.
@@ -667,7 +667,7 @@ real code; everything else can be answered while the code grows.
 
 - **Question.** Which verbs does `flow` offer in version 0.1?
 - **markoto today.** `step, shot, click, type, hover, narrate, heading, skipNext,
-  next, spawn, expectErrorToast, expectServerError, allowProviderOutage`
+next, spawn, expectErrorToast, expectServerError, allowProviderOutage`
   (`flow.ts:233-303`).
 - **Options.** (1) exactly markoto's set; (2) plus `fill` (instant, no per-key
   typing), `press`, `select`, `check`, `scrollTo`; (3) a smaller core (`step`,
@@ -802,7 +802,7 @@ real code; everything else can be answered while the code grows.
   regenerated.
 - **Options.**
   1. Keys with a source-language default: `flow.click(c('widget.publish',
-     'Veröffentlichen klicken'), …)`, resolved per project locale from catalogs.
+'Veröffentlichen klicken'), …)`, resolved per project locale from catalogs.
   2. Plain strings as keys (gettext style): the source text is the key;
      editing the source text orphans translations.
   3. Inline only, one spec per language.
@@ -1089,7 +1089,7 @@ real code; everything else can be answered while the code grows.
 - **markoto today.** `app/pages/docs/_internal/flows.vue` +
   `server/api/_internal/flows-index.get.ts`.
 - **Options.** (1) a static HTML gallery written by `flowreel publish
-  --gallery`; (2) none.
+--gallery`; (2) none.
 - **Recommendation.** 1, later.
 - **Depends on it.** H1.
 
@@ -1160,7 +1160,7 @@ real code; everything else can be answered while the code grows.
 - **Question.** What triggers a release and who approves it?
 - **Options.**
   1. Push of a `v*` tag created by the owner → workflow builds, tests, `npm
-     publish` with OIDC (provenance automatic).
+publish` with OIDC (provenance automatic).
   2. A GitHub release published by the owner → the same.
   3. changesets / release-please opening a "release PR"; merging publishes.
   4. Any of these with npm's **staged publish** (`npm stage publish`), so the
@@ -1344,3 +1344,32 @@ workflow publishes, but npm cannot configure a trusted publisher for a package
 that does not exist yet. Either the owner publishes a placeholder (`0.0.0`) by
 hand once, or the first release uses a short-lived granular token stored as a
 repository secret and removed afterwards (see A2, K3, K6).
+
+## Decided during the build
+
+Choices the lead made while building 0.1.0-next.0 where decided points were
+silent or met; one line of reasoning each.
+
+| Topic                     | Choice                                                                                                                                             | Why                                                                                                        |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Option fixture name       | `use: { flowOptions }`, not the package name                                                                                                       | D2 keeps `flow`; a neutral key keeps a rename to one list (RENAME.md, owner reconsidered the name twice)   |
+| Name in one place         | `src/name.ts` holds name, config base name, output dir, mask attribute, global and env prefixes; `test/rename.test.ts` keeps RENAME.md complete    | cheap scripted rename                                                                                      |
+| Callout targets (C7, D5)  | refs take `target` (selector or locator); a missing **or ambiguous** target fails; `optional: true` per callout                                    | Playwright's own strictness instead of markoto's `.first()`; "opt-out per call" from C7                    |
+| Ids in paths (B10, D8)    | `idPatterns` apply in the publisher's comparison only; the address bar shows the real path                                                         | D8 "settles B10 option 1" (normalise at publish, not at capture)                                           |
+| Query strings (G2)        | dropped from the address bar unless on `queryAllowlist` (default empty)                                                                            | G2 recommendation                                                                                          |
+| Duplicate ids (B11)       | per-project claim files under `<outputDir>/.runs/<runId>/`; the run id is set in the runner process and inherited by workers                       | workers are separate processes; a claim is the only cross-worker check without a reporter                  |
+| Retries (C6)              | attempt number goes into `.passed` (`{"retry":n}`), not the manifest; the publisher lists retried passes as flaky                                  | M3 keeps manifests free of per-run churn                                                                   |
+| Manifest extras (M3, B9)  | `generator` (`flowreel@version`), caption keys, `theme`, `form`, `touch`, `actors`                                                                 | M3 recommendation plus B7's declared axes                                                                  |
+| Viewports (B6)            | `flowProjects()` carries markoto's sizes and its four variants as defaults; `DEFAULT_VIEWPORTS` exported                                           | owner chose markoto's sizes as defaults                                                                    |
+| Config loading (A11)      | `jiti` (regular dependency) loads `flowreel.config.{ts,mts,js,mjs}` in recorder and CLI, nearest from the Playwright config's directory or the cwd | one loader for Node and Bun; Playwright's transform does not cover files imported from `node_modules` code |
+| Publish directory (B3, H) | default `flowreel-published/`; mirror copies exactly, `--git-friendly` uses markoto's pixel rule                                                   | B3 "neutral directory", B8 "rule only in git-friendly mode"                                                |
+| `index.json` title        | title of the first variant in sort order                                                                                                           | deterministic file, no churn                                                                               |
+| Exit codes (H5)           | also 1 for a passed variant with an invalid manifest (last good kept); 2 for usage/config errors                                                   | an unreadable pass is a bug, not a pass                                                                    |
+| Captions (E1)             | a plain string in a several-locale suite fails always, not only under CI                                                                           | E1 says keys are "required" there                                                                          |
+| a11y (F3)                 | failures are thrown at teardown listing every frame, so frames and `a11y.json` are still written; an expired entry fails like the violation        | full report in one run                                                                                     |
+| Teardown checks           | signals and a11y are also checked for `test.fail()` tests; `.passed` only for expected passes                                                      | otherwise a late signal could never be the expected failure                                                |
+| `spawn` (D7)              | inherits viewport, colour scheme, touch, locale, baseURL, scale; no default clipboard permissions                                                  | markoto's clipboard grant is Chromium-only; callers pass `permissions`                                     |
+| Signal plugins (C2)       | duplicate plugin names and `expectSignal` with an unknown name throw                                                                               | typos would silently expect nothing                                                                        |
+| Peers (A5)                | `vue`, `vitepress`, `nuxt` optional peers are added with their subpaths, not before                                                                | the brief: exports only for what exists                                                                    |
+| Release triggers (K3)     | `release.yml` on `vX.Y.Z` only (and skips any tag with `-`); `prerelease.yml` on `v*-*`                                                            | the pre-release tag must never reach npm                                                                   |
+| Version                   | `0.1.0-next.0` for the first GitHub pre-release                                                                                                    | K4 0.x, K6 tarball until npm is set up                                                                     |
