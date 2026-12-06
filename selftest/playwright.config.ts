@@ -28,11 +28,11 @@ export default defineConfig<FlowProjectOptions>({
       ],
       project: { testMatch: /docs\.spec\.ts/ }
     }),
-    // Failure signals, identity and targets: one variant is enough.
+    // Failure signals, identity, targets and what a frame records: one variant is enough.
     ...flowProjects({
       locales: ['en'],
       variants: [{ name: 'signals', theme: 'light', form: 'desktop' }],
-      project: { testMatch: /(signals|identity)\.spec\.ts/ }
+      project: { testMatch: /(signals|identity|recording)\.spec\.ts/ }
     }),
     // The opt-in accessibility check.
     ...flowProjects({

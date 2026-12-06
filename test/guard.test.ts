@@ -12,6 +12,7 @@ const valid = {
   generator: 'flowreel@0.1.0',
   title: 'Publish a widget',
   slug: 'publish-a-widget',
+  suite: 'console',
   locale: 'de',
   variant: 'light-desktop',
   theme: 'light',
@@ -28,6 +29,7 @@ const valid = {
       file: '02.webp',
       cursor: { x: 1, y: 2 },
       path: '/x',
+      host: 'console.example.ch',
       annotations: [{ label: 'here', kind: 'arrow', x: 1, y: 2, w: 3, h: 4 }]
     },
     {
@@ -72,6 +74,10 @@ const invalid: [string, (m: Record<string, unknown>) => void][] = [
       ])
   ],
   ['next without why', m => (m.next = { slug: 'x' })],
+  [
+    'host not a string',
+    m => (m.entries = [{ kind: 'narration', text: 'x', file: '01.webp', cursor: null, path: '/', host: 3 }])
+  ],
   ['entries not an array', m => (m.entries = {})]
 ]
 
@@ -98,6 +104,7 @@ describe('flow index', () => {
     const index = {
       version: 1,
       slug: 'a',
+      suite: 'site',
       title: 'A',
       variants: [{ locale: 'de', variant: 'light-desktop', theme: 'light' }]
     }

@@ -22,5 +22,10 @@
   "s.shot": "Aufnahme",
   "s.ghost": "Geist",
   "s.two": "Zwei",
-  "s.after": "Nie aufgenommen"
+  "s.after": "Nie aufgenommen",
+  "r.open": "Auf Öffnen klicken",
+  "r.opened": "Das Feld ist zu sehen.",
+  "r.start": "Die Startseite.",
+  "r.hover": "Mit der Maus auf das Menü zeigen",
+  "r.after": "Das Menü liegt unter dem Mauszeiger."
 }

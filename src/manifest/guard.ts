@@ -28,6 +28,7 @@ function isEntry(v: unknown): v is FlowEntry {
   if (!isString(v.file) || !/^\d{2,}\.(webp|png|avif)$/.test(v.file) || !isString(v.path) || !isCursor(v.cursor))
     return false
   if (v.actor !== undefined && !isString(v.actor)) return false
+  if (v.host !== undefined && !isString(v.host)) return false
   if (v.kind === 'narration') return isString(v.text)
   if (!isString(v.caption)) return false
   for (const key of ['annotations', 'highlights'] as const) {

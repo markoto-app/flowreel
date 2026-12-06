@@ -10,7 +10,7 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { createJiti } from 'jiti'
 import { CONFIG_BASENAME, DEFAULT_OUTPUT_DIR, NAME } from '../name.js'
-import type { IdPattern } from './address.js'
+import type { DisplayHosts, IdPattern } from './address.js'
 
 export interface FrameTolerance {
   /** A pixel differs when any RGBA channel moves by more than this. */
@@ -53,13 +53,26 @@ export interface CaptionsConfig {
 }
 
 export interface Config {
+  /**
+   * Name of this suite, when several suites (each with its own config) publish
+   * into one directory. A suite's `publish` replaces and removes only flows it
+   * published itself (marked in each flow's `index.json`), and its manifests
+   * carry the name. Lower-case letters, digits and dashes.
+   */
+  suite?: string
   /** Where runs write raw output (default `<name>-output`, never committed). */
   outputDir?: string
   /** Every locale the suite records. More than one makes caption keys mandatory. */
   locales?: string[]
   captions?: CaptionsConfig
-  /** Patterns that replace random ids in recorded paths when manifests are compared. */
+  /** Patterns that replace random ids in the recorded (and shown) address-bar path, and in manifests when compared. */
   idPatterns?: IdPattern[]
+  /**
+   * The host each frame's address bar shows, by recorded host (`127.0.0.1:4173`
+   * or `localhost`): a map or a function (null hides the host). Default: the
+   * recorded host as is.
+   */
+  displayHosts?: DisplayHosts
   /** Query parameters the address bar keeps (default none). */
   queryAllowlist?: string[]
   /** URL base the published directory is served under (documentation for players; default `/flows`). */
@@ -73,10 +86,12 @@ export interface ResolvedConfig {
   root: string
   /** The config file, when one was found. */
   file: string | null
+  suite: string | null
   outputDir: string
   locales: string[]
   captions: CaptionsConfig | null
   idPatterns: IdPattern[]
+  displayHosts: DisplayHosts | undefined
   queryAllowlist: string[]
   baseUrl: string
   docs: (Required<Omit<DocsConfig, 'route'>> & { route: (relPath: string) => string }) | null
@@ -131,13 +146,18 @@ export function resolveConfig(config: Config, root: string, file: string | null 
   if (locales.length > 1 && !captions) {
     throw new Error('config: a suite with several locales needs `captions` (catalog directory and source locale)')
   }
+  if (config.suite !== undefined && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(config.suite)) {
+    throw new Error(`config: suite "${config.suite}" must be lower-case letters, digits and single dashes`)
+  }
   return {
     root,
     file,
+    suite: config.suite ?? null,
     outputDir: abs(config.outputDir ?? DEFAULT_OUTPUT_DIR),
     locales,
     captions,
     idPatterns: config.idPatterns ?? [],
+    displayHosts: config.displayHosts,
     queryAllowlist: config.queryAllowlist ?? [],
     baseUrl: config.baseUrl ?? '/flows',
     docs,

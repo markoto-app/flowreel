@@ -37,7 +37,9 @@ export interface Signal {
   subject: string
   /** HTTP status, for signals about a response. */
   status?: number
-  /** Request path, for signals about a response. */
+  /** Request method (upper case), for signals about a response. */
+  method?: string
+  /** Request path (no origin, no query), for signals about a response. */
   path?: string
   /** Error code read from a response body, or null when there is none. */
   code?: string | null
@@ -68,11 +70,32 @@ export function defineSignal(plugin: SignalPlugin): SignalPlugin {
   return plugin
 }
 
+/**
+ * What an expected signal must look like. Every given field must match:
+ * `subject` (a RegExp tested against, or a string equal to, the signal's
+ * `subject`), `method` (case-insensitive) and `status` (one or several) of a
+ * response signal. A signal without a method or status never matches an
+ * object that asks for one.
+ */
+export interface SignalMatchObject {
+  subject?: RegExp | string
+  method?: string
+  status?: number | readonly number[]
+}
+
+/**
+ * A RegExp tests the signal's `subject` (for `server-error` the request path,
+ * without origin and query; for `page-error` the error message; for plugins
+ * what they report, default their message); an object matches fields; a
+ * function decides on the whole signal.
+ */
+export type SignalMatch = RegExp | SignalMatchObject | ((signal: Signal) => boolean)
+
 /** A signal a flow provokes on purpose. */
 export interface SignalExpectation {
   plugin: string
-  /** Matches the signal's subject; without it every report of the plugin is expected. */
-  match?: RegExp | ((signal: Signal) => boolean)
+  /** Without it every report of the plugin is expected. */
+  match?: SignalMatch
 }
 
 export interface ProviderOutage {
@@ -101,13 +124,28 @@ export interface SignalVerdict {
 /** 5xx statuses an upstream outage is answered with; a plain 500 is the app's own bug. */
 const OUTAGE_STATUSES: ReadonlySet<number> = new Set([502, 503, 504])
 
-function matches(expectation: SignalExpectation, signal: Signal): boolean {
-  if (expectation.plugin !== signal.plugin) return false
-  const { match } = expectation
+function testSubject(pattern: RegExp | string, subject: string): boolean {
+  if (typeof pattern === 'string') return pattern === subject
+  pattern.lastIndex = 0
+  return pattern.test(subject)
+}
+
+/** Whether `match` accepts `signal` (the plugin is compared by the caller). */
+export function matchesSignal(match: SignalMatch | undefined, signal: Signal): boolean {
   if (match === undefined) return true
   if (typeof match === 'function') return match(signal)
-  match.lastIndex = 0
-  return match.test(signal.subject)
+  if (match instanceof RegExp) return testSubject(match, signal.subject)
+  if (match.subject !== undefined && !testSubject(match.subject, signal.subject)) return false
+  if (match.method !== undefined && signal.method?.toUpperCase() !== match.method.toUpperCase()) return false
+  if (match.status !== undefined) {
+    const wanted: readonly number[] = typeof match.status === 'number' ? [match.status] : match.status
+    if (signal.status === undefined || !wanted.includes(signal.status)) return false
+  }
+  return true
+}
+
+function matches(expectation: SignalExpectation, signal: Signal): boolean {
+  return expectation.plugin === signal.plugin && matchesSignal(expectation.match, signal)
 }
 
 function matchingOutage(signal: Signal, outages: readonly ProviderOutage[]): ProviderOutage | null {
@@ -186,7 +224,8 @@ export function pageErrorSignal(): SignalPlugin {
 
 /**
  * Built-in: a 5xx answer from a watched origin (default: the baseURL) fails the
- * flow. The subject is the request path; `errorCode` reads the body's error
+ * flow. The subject is the request path (no origin, no query); the signal also
+ * carries `method` and `status` for object matches; `errorCode` reads the body's error
  * code so a declared provider outage can be told from the app's own bug.
  */
 export function serverErrorSignal(options: {
@@ -213,6 +252,7 @@ export function serverErrorSignal(options: {
                 message: `${response.status()} on ${method} ${url.pathname}${code ? ` (${code})` : ''}`,
                 subject: url.pathname,
                 status: response.status(),
+                method,
                 path: url.pathname,
                 code
               })

@@ -88,6 +88,18 @@ document.getElementById('save').addEventListener('click', () => {
 })
 </script>`
   ),
+  '/animate': layout(
+    'Animate',
+    `<h1>Animate</h1><button id="open">Open</button>
+<div id="panel" style="position:absolute;top:200px;left:40px;width:300px;height:120px;background:rgb(0,0,255);opacity:0;transition:opacity 900ms linear"></div>
+<div style="position:absolute;top:360px;left:40px;width:24px;height:24px;border-radius:50%;background:#888;animation:spin 1s linear infinite"></div>
+<style>@keyframes spin { to { transform: rotate(360deg) } }</style>
+<script>
+document.getElementById('open').addEventListener('click', () => {
+  document.getElementById('panel').style.opacity = '1'
+})
+</script>`
+  ),
   '/contrast': layout(
     'Contrast',
     '<h1>Contrast</h1><p id="faint" style="color:#ddd;background:#fff">Barely readable text</p>'

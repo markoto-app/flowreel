@@ -46,6 +46,7 @@ Outside the repository: the GitHub repository name, the npm package, the
 - `selftest/flows/a11y.spec.ts`
 - `selftest/flows/docs.spec.ts`
 - `selftest/flows/identity.spec.ts`
+- `selftest/flows/recording.spec.ts`
 - `selftest/flows/signals.spec.ts`
 - `selftest/playwright.config.ts`
 - `selftest/server.ts`

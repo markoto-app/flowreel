@@ -87,7 +87,11 @@ for (const [locale, variant] of variants) {
     `${locale}/${variant}: entries ${kinds}`
   )
   const outcome = manifest.entries[6]
-  ok(outcome.path === '/details?id=abc123', `address bar keeps only allow-listed query parameters: ${outcome.path}`)
+  ok(
+    outcome.path === '/details?id=<id>',
+    `address bar keeps only allow-listed query parameters, ids normalised: ${outcome.path}`
+  )
+  ok(outcome.host === 'app.example', `address bar host mapped by displayHosts: ${outcome.host}`)
   ok(outcome.hero === true && outcome.highlights?.length === 1, 'hero and highlight on the click outcome')
   ok(manifest.entries[2].annotations?.[0]?.kind === 'box', 'annotation kind recorded')
   ok(manifest.actors?.[0] === 'visitor' && manifest.entries[7].actor === 'visitor', 'spawned actor recorded')
@@ -161,6 +165,28 @@ ok(
   'allowed violation passes'
 )
 ok(existsSync(path.join(variantDir('a11y-clean-page-passes', 'en', 'a11y'), '.passed')), 'clean page passes axe')
+
+// What a frame records: the settle, the cursor contract.
+{
+  const dir = variantDir('settle-waits-for-a-transition', 'en', 'signals')
+  ok(existsSync(path.join(dir, '.passed')), 'settle flow passed')
+  const manifest = parseManifest(readJson(path.join(dir, 'manifest.json')))
+  const outcome = manifest.entries.find(e => e.kind === 'outcome')
+  const { data, info } = await sharp(path.join(dir, outcome.file)).raw().toBuffer({ resolveWithObject: true })
+  const offset = (260 * info.width + 190) * info.channels
+  const [r, g, b] = data.subarray(offset, offset + 3)
+  ok(r < 12 && g < 12 && b > 243, `the outcome frame shows the panel at rest, not mid-fade: rgb(${r}, ${g}, ${b})`)
+}
+{
+  const dir = variantDir('cursor-only-after-pointing', 'en', 'signals')
+  ok(existsSync(path.join(dir, '.passed')), 'cursor flow passed')
+  const entries = parseManifest(readJson(path.join(dir, 'manifest.json'))).entries
+  ok(entries[0].cursor === null, `no cursor before the first pointer action: ${JSON.stringify(entries[0].cursor)}`)
+  ok(
+    entries.slice(1).every(e => e.cursor && e.cursor.x > 3 && e.cursor.y > 3),
+    `cursor on the hovered element afterwards: ${JSON.stringify(entries.map(e => e.cursor))}`
+  )
+}
 
 // 3. The CLI over this output.
 rmSync(published, { recursive: true, force: true })

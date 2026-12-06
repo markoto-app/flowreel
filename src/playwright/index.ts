@@ -90,6 +90,9 @@ export const DEFAULT_VARIANTS: readonly ProjectVariant[] = [
   { theme: 'dark', form: 'mobile' }
 ]
 
+/** Extra `use` of the generated projects; its `flowOptions` are merged under each project's own. */
+export type FlowProjectUse = Partial<PlaywrightTestOptions> & Partial<FlowProjectOptions>
+
 export interface FlowProjectsOptions {
   locales: string[]
   /** Default: the four of DEFAULT_VARIANTS. */
@@ -98,22 +101,52 @@ export interface FlowProjectsOptions {
   viewports?: Partial<Record<Form, { width: number; height: number }>>
   /** Device scale factor (default 1). */
   deviceScaleFactor?: number
+  /**
+   * The browser locale (`use.locale`, what `navigator.language` and
+   * `Accept-Language` say) of each suite locale: a map or a function. Default:
+   * the suite locale itself (`de` records with a `de` browser).
+   */
+  browserLocale?: Readonly<Record<string, string>> | ((locale: string) => string)
+  /** `prefers-reduced-motion` of every project (`use.reducedMotion`); Playwright's default when unset. */
+  reducedMotion?: 'reduce' | 'no-preference'
   /** Extra `use` for every project; its `flowOptions` are merged under each project's own. */
-  use?: Partial<PlaywrightTestOptions> & Partial<FlowProjectOptions>
+  use?: FlowProjectUse
+  /**
+   * Extra `use` for one locale's projects (timezone, signals that read the
+   * locale's strings), applied over `use`. Its `flowOptions` are merged key by
+   * key over the shared ones, except `signals`, which are appended.
+   */
+  perLocale?: (locale: string) => FlowProjectUse
   /** Extra project settings (testDir, testMatch, ...) for every project. */
   project?: Omit<FlowProject, 'name' | 'use'>
 }
 
+const browserLocaleOf = (options: FlowProjectsOptions, locale: string): string => {
+  const map = options.browserLocale
+  if (!map) return locale
+  return typeof map === 'function' ? map(locale) : (map[locale] ?? locale)
+}
+
 /**
  * One Playwright project per locale × variant, named `<locale>-<variant>`,
- * with the viewport, touch and colour scheme of the variant. Mobile projects
- * get `isMobile` and `hasTouch` (Chromium only; Firefox does not support `isMobile`).
+ * with the browser locale, viewport, touch and colour scheme of the variant.
+ * Mobile projects get `isMobile` and `hasTouch` (Chromium only; Firefox does
+ * not support `isMobile`). Precedence, lowest first: `browserLocale` and
+ * `reducedMotion`, `use`, `perLocale(locale)`, then what the variant sets
+ * (viewport, scale, touch, colour scheme, the variant's `flowOptions` identity).
  */
 export function flowProjects(options: FlowProjectsOptions): FlowProject[] {
   const viewports = { ...DEFAULT_VIEWPORTS, ...options.viewports }
   const { flowOptions: shared, ...use } = options.use ?? {}
   const projects: FlowProject[] = []
   for (const locale of options.locales) {
+    const { flowOptions: own, ...localeUse } = options.perLocale?.(locale) ?? {}
+    const signals = [...(shared?.signals ?? []), ...(own?.signals ?? [])]
+    const flowOptions: FlowOptions = {
+      ...shared,
+      ...own,
+      ...(signals.length ? { signals } : {})
+    }
     for (const v of options.variants ?? DEFAULT_VARIANTS) {
       const variant = v.name ?? `${v.theme}-${v.form}`
       const mobile = v.form === 'mobile'
@@ -121,13 +154,16 @@ export function flowProjects(options: FlowProjectsOptions): FlowProject[] {
         ...options.project,
         name: `${locale}-${variant}`,
         use: {
+          ...(options.reducedMotion ? { reducedMotion: options.reducedMotion } : {}),
+          locale: browserLocaleOf(options, locale),
           ...use,
+          ...localeUse,
           viewport: viewports[v.form],
           deviceScaleFactor: options.deviceScaleFactor ?? 1,
           isMobile: mobile,
           hasTouch: mobile,
           colorScheme: v.theme,
-          flowOptions: { ...shared, locale, variant, theme: v.theme, form: v.form }
+          flowOptions: { ...flowOptions, locale, variant, theme: v.theme, form: v.form }
         }
       })
     }
@@ -146,11 +182,14 @@ export {
   SERVER_ERROR,
   defaultErrorCode,
   defineSignal,
+  matchesSignal,
   pageErrorSignal,
   serverErrorSignal,
   type ProviderOutage,
   type Signal,
   type SignalContext,
+  type SignalMatch,
+  type SignalMatchObject,
   type SignalPlugin,
   type SignalReport
 } from './signals.js'

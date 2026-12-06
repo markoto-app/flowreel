@@ -12,6 +12,11 @@ import * as z from 'zod'
 export const MANIFEST_VERSION = 3
 export const INDEX_VERSION = 1
 
+/**
+ * Last pointer position in viewport pixels, or null: no cursor is drawn. Null
+ * until the actor's first pointer action (a click, hover or tap through the
+ * flow's verbs, or a real press), and for frames that hide it.
+ */
 const Cursor = z.object({ x: z.number(), y: z.number() }).nullable()
 
 const Box = {
@@ -34,8 +39,10 @@ export const HighlightSchema = z.object({ label: z.string(), ...Box })
 const Framed = {
   file: z.string().regex(/^\d{2,}\.(webp|png|avif)$/),
   cursor: Cursor,
-  /** Address-bar text: the page path (plus allow-listed query parameters) or an override. */
+  /** Address-bar text: the page path (plus allow-listed query parameters, ids normalised) or an override. */
   path: z.string(),
+  /** Host the address bar shows before `path` (after the config's `displayHosts`); absent for overrides and non-http pages. */
+  host: z.string().optional(),
   /** Label of a spawned actor; frames of the primary actor carry none. */
   actor: z.string().optional()
 }
@@ -102,6 +109,8 @@ export const ManifestSchema = z.object({
   title: z.string(),
   /** The flow id (directory name, embed id). */
   slug: FlowIdSchema,
+  /** The config's `suite`, when it names one. */
+  suite: FlowIdSchema.optional(),
   /** Locale of the UI and of the captions. */
   locale: SegmentSchema,
   /** Free-form variant name (directory name), e.g. `light-desktop`. */
@@ -129,6 +138,8 @@ export const IndexVariantSchema = z.object({
 export const FlowIndexSchema = z.object({
   version: z.literal(INDEX_VERSION),
   slug: FlowIdSchema,
+  /** The suite that published the flow; only that suite's `publish` replaces or removes it. */
+  suite: FlowIdSchema.optional(),
   title: z.string(),
   variants: z.array(IndexVariantSchema)
 })

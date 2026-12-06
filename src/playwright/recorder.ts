@@ -16,7 +16,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import type { Browser, BrowserContext, BrowserContextOptions, Locator, Page, TestInfo } from '@playwright/test'
-import { addressBarPath } from '../core/address.js'
+import { frameAddress } from '../core/address.js'
 import { createCaptionResolver, isCI, readCatalog, type Caption, type ResolvedCaption } from '../core/captions.js'
 import { loadConfig, type ResolvedConfig } from '../core/config.js'
 import { A11Y_FILE, MANIFEST_FILE, PASSED_SENTINEL, PROVIDER_OUTAGE_MARKER } from '../core/files.js'
@@ -56,7 +56,7 @@ import type {
   SpawnedActor,
   Target
 } from './types.js'
-import { settleAnimations } from './waits.js'
+import { settleAnimations, waitForAnimations } from './waits.js'
 
 export { A11Y_FILE, PASSED_SENTINEL, PROVIDER_OUTAGE_MARKER }
 const OUTAGE_ANNOTATION = 'provider-unavailable'
@@ -65,23 +65,31 @@ const TIMING_ANNOTATION = `${NAME}-timing`
 const CURSOR = `${GLOBAL_PREFIX}Cursor`
 const CURSOR_PATH = `${GLOBAL_PREFIX}CursorPath`
 const CURSOR_INSTALLED = `${GLOBAL_PREFIX}CursorInstalled`
+const CURSOR_PRESSED = `${GLOBAL_PREFIX}CursorPressed`
 
 // Records the last pointer position together with the path it was seen on, so
-// a cursor from a previous page is dropped instead of drawn at a wrong spot.
+// a cursor from a previous page is dropped instead of drawn at a wrong spot,
+// and whether a real press happened. Browsers send synthetic mouse moves at
+// the last known pointer position (0,0 before anything pointed) after layout
+// changes; a position alone therefore does not mean anything pointed.
 const CURSOR_INIT_SCRIPT = `
   (() => {
     if (window.${CURSOR_INSTALLED}) return
     window.${CURSOR_INSTALLED} = true
     window.${CURSOR} = null
     window.${CURSOR_PATH} = null
+    window.${CURSOR_PRESSED} = false
     const update = (e) => {
       if (typeof e.clientX !== 'number' || typeof e.clientY !== 'number') return
       window.${CURSOR} = { x: e.clientX, y: e.clientY }
       window.${CURSOR_PATH} = location.pathname
     }
-    for (const type of ['mousemove', 'mousedown', 'mouseup', 'pointermove', 'pointerdown']) {
-      addEventListener(type, update, true)
+    const press = (e) => {
+      window.${CURSOR_PRESSED} = true
+      update(e)
     }
+    for (const type of ['mousemove', 'mouseup', 'pointermove']) addEventListener(type, update, true)
+    for (const type of ['mousedown', 'pointerdown']) addEventListener(type, press, true)
   })()
 `
 
@@ -277,6 +285,10 @@ export async function recordFlow(
 
   const createFlow = (page: Page, actorLabel: string | undefined): Flow => {
     let suppress = false
+    // The cursor contract: no cursor until this actor's first pointer action
+    // (a click, hover or typing click through the verbs, or a real press on
+    // the page), never a placeholder position.
+    let pointed = false
     const tag = `[flow${actorLabel ? `:${actorLabel}` : ''}]`
     const locate = (target: Target): Locator => (typeof target === 'string' ? page.locator(target) : target)
     const targetName = (target: Target): string => (typeof target === 'string' ? `\`${target}\`` : String(target))
@@ -284,7 +296,9 @@ export async function recordFlow(
     const readCursor = async (formSnap: boolean): Promise<Point | null> => {
       try {
         return await page.evaluate(
-          ([snap, cursorKey, pathKey]: [boolean, string, string]) => {
+          ([snap, cursorKey, pathKey, pressedKey, used]: [boolean, string, string, string, boolean]) => {
+            const w = window as unknown as Record<string, unknown>
+            if (!used && w[pressedKey] !== true) return null
             if (snap) {
               // Typing frames put the cursor inside the focused field, not where the pointer last was.
               const ae = document.activeElement as HTMLElement | null
@@ -309,12 +323,11 @@ export async function recordFlow(
                 }
               }
             }
-            const w = window as unknown as Record<string, unknown>
             const cursor = w[cursorKey] as { x: number; y: number } | null | undefined
             if (!cursor || w[pathKey] !== location.pathname) return null
-            return cursor
+            return { x: cursor.x, y: cursor.y }
           },
-          [formSnap, CURSOR, CURSOR_PATH] as [boolean, string, string]
+          [formSnap, CURSOR, CURSOR_PATH, CURSOR_PRESSED, pointed] as [boolean, string, string, string, boolean]
         )
       } catch {
         return null
@@ -366,6 +379,9 @@ export async function recordFlow(
 
     const settle = async (): Promise<void> => {
       await settleAnimations(page, options.settleMs ?? 150)
+      const timeout = options.animationTimeoutMs ?? 2000
+      if (!(await waitForAnimations(page, timeout)))
+        log(options, `${tag} animations still running after ${timeout} ms; capturing anyway`)
       if (options.settle) await options.settle(page)
     }
 
@@ -389,7 +405,16 @@ export async function recordFlow(
       await settle()
       await assertNoUnexpectedSignals()
       const cursor = opts.cursor !== undefined ? opts.cursor : await readCursor(opts.formSnap ?? false)
-      const shotPath = opts.addressBar ?? addressBarPath(page.url(), config.queryAllowlist)
+      const address =
+        opts.addressBar !== undefined
+          ? { host: null, path: opts.addressBar }
+          : frameAddress(page.url(), {
+              queryAllowlist: config.queryAllowlist,
+              idPatterns: config.idPatterns,
+              displayHosts: config.displayHosts
+            })
+      const shotPath = address.path
+      const where = { path: shotPath, ...(address.host ? { host: address.host } : {}) }
       const highlights = mode === 'outcome' ? await resolveHighlights(opts.highlights) : undefined
       const annotations = mode === 'narration' ? undefined : await resolveAnnotations(opts.annotations)
       const mask = [
@@ -421,7 +446,7 @@ export async function recordFlow(
           ...(caption.key ? { textKey: caption.key } : {}),
           file,
           cursor,
-          path: shotPath,
+          ...where,
           ...actor
         })
       } else if (mode === 'approach') {
@@ -431,7 +456,7 @@ export async function recordFlow(
           ...(caption.key ? { captionKey: caption.key } : {}),
           file,
           cursor,
-          path: shotPath,
+          ...where,
           ...(annotations ? { annotations } : {}),
           ...actor
         })
@@ -444,7 +469,7 @@ export async function recordFlow(
           ...(caption.key ? { captionKey: caption.key } : {}),
           file,
           cursor,
-          path: shotPath,
+          ...where,
           ...(highlights ? { highlights } : {}),
           ...(annotations ? { annotations } : {}),
           ...(isHero ? { hero: true as const } : {}),
@@ -482,6 +507,7 @@ export async function recordFlow(
           })
         } else {
           await locator.hover()
+          pointed = true
           cursor = await readCursor(false)
           await captureFrame('approach', approach, { cursor, annotations: opts.annotations, mask: opts.mask })
           await locator.click()
@@ -517,6 +543,7 @@ export async function recordFlow(
           await captureFrame('approach', approach, { cursor: null, annotations: opts.annotations, mask: opts.mask })
         } else {
           await locator.click()
+          pointed = true
           cursor = await readCursor(true)
           await captureFrame('approach', approach, { cursor, annotations: opts.annotations, mask: opts.mask })
         }
@@ -533,7 +560,10 @@ export async function recordFlow(
         const text = resolveCaption(caption)
         const locator = locate(target)
         await locator.scrollIntoViewIfNeeded().catch(() => undefined)
-        if (!opts?.force) await locator.hover()
+        if (!opts?.force) {
+          await locator.hover()
+          pointed = true
+        }
         await captureFrame('approach', text, {
           annotations: opts?.annotations,
           mask: opts?.mask,
@@ -619,6 +649,7 @@ export async function recordFlow(
     generator: GENERATOR,
     title: testInfo.title,
     slug: id,
+    ...(config.suite ? { suite: config.suite } : {}),
     locale,
     variant,
     theme,

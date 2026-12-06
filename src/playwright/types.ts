@@ -6,7 +6,7 @@ import type { Caption } from '../core/captions.js'
 import type { AnnotationKind, Form, Theme } from '../manifest/schema.js'
 import type { A11yOptions } from './a11y.js'
 import type { ImageOptions } from './encode.js'
-import type { ProviderOutage, Signal, SignalPlugin } from './signals.js'
+import type { ProviderOutage, SignalMatch, SignalPlugin } from './signals.js'
 
 /** An element given as a CSS selector (resolved on the actor's page) or a Playwright locator. */
 export type Target = string | Locator
@@ -114,10 +114,15 @@ export interface Flow {
   spawn: (label: string, contextOptions?: BrowserContextOptions) => Promise<SpawnedActor>
   /**
    * Declare a failure signal this flow provokes on purpose: reports of plugin
-   * `name` whose subject matches `match` (every report of it without `match`).
-   * Every other signal still fails the flow.
+   * `name` that `match` accepts (every report of it without `match`). Every
+   * other signal still fails the flow. A RegExp (or the `subject` of an object
+   * match) is tested against the signal's `subject`: for `server-error` the
+   * request path without origin and query (`/api/save`), for `page-error` the
+   * error message, for a plugin what it reports as subject (default: its
+   * message). An object can also require the `method` and `status` of a
+   * response signal; a function sees the whole signal.
    */
-  expectSignal: (name: string, match?: RegExp | ((signal: Signal) => boolean)) => void
+  expectSignal: (name: string, match?: SignalMatch) => void
   /**
    * Declare the outage signal of a live provider this flow calls: a 502/503/504
    * on `path` carrying one of `codes`. When such outages are the only signals,
@@ -165,9 +170,16 @@ export interface FlowOptions {
   initScripts?: InitScript[]
   /** Hook run on every actor page after the built-in preparation. */
   preparePage?: (page: Page, ctx: PrepareContext) => void | Promise<void>
-  /** Fixed delay before each capture, in ms (default 150). */
+  /** Fixed delay before each capture, in ms (default 150): lets a transition start after the action. */
   settleMs?: number
-  /** Hook awaited before each capture, after the delay (e.g. wait for fonts or a spinner). */
+  /**
+   * After the delay, wait at most this long (ms) for running finite CSS
+   * animations and transitions to finish, in every frame of the page, so no
+   * frame (and no axe run) catches a dialog half faded in. Default 2000; 0
+   * turns the wait off. Endless animations (spinners) are not waited for.
+   */
+  animationTimeoutMs?: number
+  /** Hook awaited before each capture, after the delay and the animation wait (e.g. wait for fonts or a spinner). */
   settle?: (page: Page) => Promise<void>
   /** Project signal plugins, checked in addition to the built-ins. */
   signals?: SignalPlugin[]

@@ -17,6 +17,10 @@
       "type": "string",
       "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
     },
+    "suite": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
     "locale": {
       "type": "string",
       "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
@@ -148,6 +152,9 @@
               "path": {
                 "type": "string"
               },
+              "host": {
+                "type": "string"
+              },
               "actor": {
                 "type": "string"
               }
@@ -242,6 +249,9 @@
                 ]
               },
               "path": {
+                "type": "string"
+              },
+              "host": {
                 "type": "string"
               },
               "actor": {
@@ -373,6 +383,9 @@
                 ]
               },
               "path": {
+                "type": "string"
+              },
+              "host": {
                 "type": "string"
               },
               "actor": {

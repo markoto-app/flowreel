@@ -6,6 +6,7 @@ import {
   classifySignals,
   defaultErrorCode,
   isWatchedUrl,
+  matchesSignal,
   type ProviderOutage,
   type Signal,
   type SignalExpectations
@@ -164,5 +165,30 @@ describe('isWatchedUrl', () => {
     expect(isWatchedUrl('http://127.0.0.1:4001/api', ['http://127.0.0.1:4000'])).toBe(false)
     expect(isWatchedUrl('https://api.example.org/v1/x', [/^https:\/\/api\.example\.org\//])).toBe(true)
     expect(isWatchedUrl('not a url', ['http://127.0.0.1:4000'])).toBe(false)
+  })
+})
+
+describe('expectSignal matching', () => {
+  const failed = serverError({ status: 500, path: '/api/save', code: null, method: 'POST' })
+
+  it('a RegExp tests the subject: the request path for server errors, without origin or query', () => {
+    expect(matchesSignal(/^\/api\/save$/, failed)).toBe(true)
+    expect(matchesSignal(/http/, failed)).toBe(false)
+  })
+
+  it('an object can require method and status besides the subject', () => {
+    expect(matchesSignal({ subject: '/api/save', method: 'post', status: 500 }, failed)).toBe(true)
+    expect(matchesSignal({ subject: /save/, status: [502, 503] }, failed)).toBe(false)
+    expect(matchesSignal({ method: 'GET' }, failed)).toBe(false)
+    expect(matchesSignal({ status: 500 }, toast('Saved?'))).toBe(false)
+  })
+
+  it('declares only the matching request as expected', () => {
+    const verdict = classifySignals([failed, serverError({ status: 500, path: '/api/save', method: 'GET' })], {
+      expected: [{ plugin: 'server-error', match: { subject: '/api/save', method: 'POST' } }],
+      outages: []
+    })
+    expect(verdict.failures).toHaveLength(1)
+    expect(verdict.failures[0]).toContain('/api/save')
   })
 })
