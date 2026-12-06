@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: LatentSpace Labs GmbH
 import { describe, expect, it } from 'vitest'
 import {
+  fitFrame,
   formForViewport,
   formForWidth,
   loadFlow,
@@ -163,5 +164,24 @@ describe('geometry and strings', () => {
     expect(playerStrings('rm').next).toBe('Next step')
     expect(playerStrings('fr', { next: 'Suite' }).next).toBe('Suite')
     expect(slideOfText(playerStrings('it'), 2, 5)).toBe('Passo 2 di 5')
+  })
+})
+
+describe('fitFrame', () => {
+  it('fits within the viewport in both dimensions, keeping the aspect ratio', () => {
+    // 1280×900 screen, 1280×800 frame, 140 px of header, address bar and padding: the height decides.
+    expect(fitFrame({ w: 1280, h: 800 }, { width: 1280, height: 900 }, { x: 26, y: 140 })).toEqual({
+      width: 1164,
+      height: 728
+    })
+    // A narrow screen: the width decides.
+    expect(fitFrame({ w: 1280, h: 800 }, { width: 600, height: 900 })).toEqual({ width: 568, height: 355 })
+  })
+
+  it('never upscales beyond the natural size', () => {
+    expect(fitFrame({ w: 390, h: 720 }, { width: 2560, height: 1440 }, { x: 20, y: 100 })).toEqual({
+      width: 390,
+      height: 720
+    })
   })
 })

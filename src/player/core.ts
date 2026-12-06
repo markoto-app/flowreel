@@ -177,6 +177,28 @@ export function percentPoint(
   return { left, top }
 }
 
+/** Space (CSS px) an enlarged frame's dialog keeps free around itself, in total per axis. */
+export const DIALOG_MARGIN = 32
+
+/**
+ * The size of an enlarged frame: its natural size (`viewport`, CSS px), scaled
+ * down to fit the reader's viewport in both dimensions after `chrome` (what the
+ * dialog adds around the image: header, address bar, padding, borders) and the
+ * dialog's margin, keeping the aspect ratio, never scaled up.
+ */
+export function fitFrame(
+  natural: { w: number; h: number },
+  viewport: { width: number; height: number },
+  chrome: { x: number; y: number } = { x: 0, y: 0 },
+  margin = DIALOG_MARGIN
+): { width: number; height: number } {
+  const scale = Math.max(
+    0,
+    Math.min(1, (viewport.width - margin - chrome.x) / natural.w, (viewport.height - margin - chrome.y) / natural.h)
+  )
+  return { width: Math.floor(natural.w * scale), height: Math.floor(natural.h * scale) }
+}
+
 export interface PlayerStrings {
   previous: string
   next: string

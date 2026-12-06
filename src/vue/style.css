@@ -99,17 +99,35 @@
   outline-offset: -3px;
 }
 
+/* The enlarged frame. The player scales the image so the header, the address
+   bar and the image fit the viewport in both dimensions; 32px is the margin it
+   keeps (DIALOG_MARGIN in flowreel/player). */
 .flowreel-dialog {
   box-sizing: border-box;
+  margin: auto;
   max-width: calc(100vw - 32px);
   max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
   padding: 12px;
   overflow: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--flowreel-border);
   border-radius: var(--flowreel-radius);
   background: var(--flowreel-bg);
   color: var(--flowreel-fg);
   font-family: var(--flowreel-font);
+}
+
+.flowreel-dialog .flowreel-frame {
+  width: fit-content;
+  margin-inline: auto;
+}
+
+/* A long address must not widen the enlarged frame beyond its image. */
+.flowreel-dialog .flowreel-bar {
+  box-sizing: border-box;
+  width: 0;
+  min-width: 100%;
 }
 
 .flowreel-dialog::backdrop {

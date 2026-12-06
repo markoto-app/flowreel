@@ -32,7 +32,9 @@ import type { Form, Manifest, Theme } from '../manifest/schema.js'
 import { NAME } from '../name.js'
 import {
   DEFAULT_FORM_BREAKPOINT,
+  DIALOG_MARGIN,
   defaultFetchJson,
+  fitFrame,
   formForViewport,
   formMediaQuery,
   loadFlow,
@@ -112,7 +114,11 @@ export const FlowPlayer = defineComponent({
     const dialog = ref<HTMLDialogElement | null>(null)
     const closeButton = ref<HTMLButtonElement | null>(null)
     const uid = `${CLASS}-${String(++instances)}`
+    /** Width (CSS px) of the enlarged frame's image once measured; null: the CSS fallback. */
+    const zoomWidth = ref<number | null>(null)
     let zoomTrigger: HTMLElement | null = null
+    /** The page's own `overflow`, restored when the dialog closes. */
+    let pageOverflow: string | null = null
     let media: MediaQueryList | null = null
     const onMediaChange = (): void => {
       viewportForm.value = formForViewport(props.formBreakpoint)
@@ -209,6 +215,10 @@ export const FlowPlayer = defineComponent({
       }
     })
     onBeforeUnmount(() => {
+      if (pageOverflow !== null) {
+        removeEventListener('resize', refit)
+        lockPage(false)
+      }
       observer?.disconnect()
       media?.removeEventListener('change', onMediaChange)
       stop()
@@ -223,9 +233,43 @@ export const FlowPlayer = defineComponent({
       }
     )
 
+    // Fit the enlarged frame in both dimensions: measure what the dialog adds
+    // around the image (header, address bar, padding, borders; its full
+    // content size, so a dialog already capped by max-height counts whole),
+    // then scale the image to what is left of the viewport.
+    const fitZoom = (): void => {
+      const el = dialog.value
+      const m = manifest.value
+      const canvas = el?.querySelector<HTMLElement>(`.${CLASS}-canvas`)
+      if (!el || !m || !canvas || typeof innerWidth !== 'number') return
+      const chrome = {
+        x: el.scrollWidth + (el.offsetWidth - el.clientWidth) - canvas.offsetWidth,
+        y: el.scrollHeight + (el.offsetHeight - el.clientHeight) - canvas.offsetHeight
+      }
+      zoomWidth.value = fitFrame(m.viewport, { width: innerWidth, height: innerHeight }, chrome).width
+    }
+    const refit = (): void => {
+      fitZoom()
+      // A narrower frame can wrap the header onto another line: measure once more.
+      void nextTick(fitZoom)
+    }
+
+    const lockPage = (lock: boolean): void => {
+      if (typeof document === 'undefined') return
+      const style = document.documentElement.style
+      if (lock && pageOverflow === null) {
+        pageOverflow = style.overflow
+        style.overflow = 'hidden'
+      } else if (!lock && pageOverflow !== null) {
+        style.overflow = pageOverflow
+        pageOverflow = null
+      }
+    }
+
     const openZoom = (index: number, event: Event): void => {
       zoomTrigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null
       stop()
+      zoomWidth.value = null
       zoomed.value = index
       void nextTick(() => {
         const el = dialog.value
@@ -233,6 +277,10 @@ export const FlowPlayer = defineComponent({
           if (typeof el.showModal === 'function') el.showModal()
           else el.setAttribute('open', '')
         }
+        // No page scroll behind the dialog (a modal dialog alone does not stop it).
+        lockPage(true)
+        addEventListener('resize', refit)
+        refit()
         closeButton.value?.focus()
       })
     }
@@ -240,6 +288,9 @@ export const FlowPlayer = defineComponent({
     const closeZoom = (): void => {
       if (zoomed.value === null) return
       zoomed.value = null
+      zoomWidth.value = null
+      removeEventListener('resize', refit)
+      lockPage(false)
       const el = dialog.value
       if (el?.open) {
         if (typeof el.close === 'function') el.close()
@@ -360,44 +411,47 @@ export const FlowPlayer = defineComponent({
       if (slide.kind === 'narration' && !list) overlays.push(h('div', { class: `${CLASS}-narration` }, slide.text))
       const host = slide.host ?? props.host
       const address = host ? `${host}${slide.path.startsWith('/') ? slide.path : ` ${slide.path}`}` : slide.path
-      return h(
-        'div',
-        {
-          class: `${CLASS}-frame`,
-          // Enlarged: the frame's own size, scaled down only where the screen is narrower.
-          ...(mode === 'zoom' ? { style: { width: `min(${m.viewport.w}px, calc(100vw - 64px))` } } : {})
-        },
-        [
-          h('div', { class: `${CLASS}-bar`, 'aria-hidden': 'true' }, [
-            h('span', { class: `${CLASS}-address` }, address),
-            slide.actor ? h('span', { class: `${CLASS}-actor` }, slide.actor) : null
-          ]),
-          h('div', { class: `${CLASS}-canvas` }, [
-            h('img', {
-              class: `${CLASS}-image`,
-              src: frameUrl.value(slide.file),
-              // In the slideshow the caption carries the meaning; in the list and enlarged the image describes itself.
-              alt: mode === 'slide' ? '' : slideText(slide),
-              width: m.viewport.w,
-              height: m.viewport.h,
-              loading: mode === 'zoom' ? 'eager' : 'lazy',
-              decoding: 'async'
-            }),
-            ...(list ? [] : overlays),
-            mode === 'zoom'
-              ? null
-              : h('button', {
-                  type: 'button',
-                  class: `${CLASS}-zoom`,
-                  'aria-label': `${strings.value.enlarge}: ${slideText(slide)}`,
-                  'aria-haspopup': 'dialog',
-                  onClick: (event: Event) => {
-                    openZoom(index, event)
-                  }
-                })
-          ])
-        ]
-      )
+      // Enlarged: the frame's own size, scaled down to fit the screen in both
+      // dimensions (measured once open; until then the width alone decides).
+      const zoomStyle =
+        mode === 'zoom'
+          ? {
+              width:
+                zoomWidth.value === null
+                  ? `min(${String(m.viewport.w)}px, calc(100vw - ${String(DIALOG_MARGIN + 32)}px))`
+                  : `${String(zoomWidth.value)}px`
+            }
+          : undefined
+      return h('div', { class: `${CLASS}-frame` }, [
+        h('div', { class: `${CLASS}-bar`, 'aria-hidden': 'true' }, [
+          h('span', { class: `${CLASS}-address` }, address),
+          slide.actor ? h('span', { class: `${CLASS}-actor` }, slide.actor) : null
+        ]),
+        h('div', { class: `${CLASS}-canvas`, ...(zoomStyle ? { style: zoomStyle } : {}) }, [
+          h('img', {
+            class: `${CLASS}-image`,
+            src: frameUrl.value(slide.file),
+            // In the slideshow the caption carries the meaning; in the list and enlarged the image describes itself.
+            alt: mode === 'slide' ? '' : slideText(slide),
+            width: m.viewport.w,
+            height: m.viewport.h,
+            loading: mode === 'zoom' ? 'eager' : 'lazy',
+            decoding: 'async'
+          }),
+          ...(list ? [] : overlays),
+          mode === 'zoom'
+            ? null
+            : h('button', {
+                type: 'button',
+                class: `${CLASS}-zoom`,
+                'aria-label': `${strings.value.enlarge}: ${slideText(slide)}`,
+                'aria-haspopup': 'dialog',
+                onClick: (event: Event) => {
+                  openZoom(index, event)
+                }
+              })
+        ])
+      ])
     }
 
     const renderDialog = (m: Manifest): VNode | null => {

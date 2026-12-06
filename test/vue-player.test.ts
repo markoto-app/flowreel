@@ -308,6 +308,49 @@ describe('FlowPlayer', () => {
       expect(el.querySelector('dialog')).toBeNull()
     })
 
+    it('fits the frame within the viewport in both dimensions and locks the page scroll', async () => {
+      // 1600×900: the width would allow the natural 1280 px, the height does not.
+      vi.stubGlobal('innerWidth', 1600)
+      vi.stubGlobal('innerHeight', 900)
+      // happy-dom has no layout: give the dialog and the canvas the sizes a browser would.
+      const sizes: Record<string, Record<string, number>> = {
+        'flowreel-dialog': {
+          offsetWidth: 1242,
+          clientWidth: 1240,
+          scrollWidth: 1240,
+          offsetHeight: 862,
+          clientHeight: 860,
+          scrollHeight: 860
+        },
+        'flowreel-canvas': { offsetWidth: 1216, offsetHeight: 760 }
+      }
+      for (const prop of [
+        'offsetWidth',
+        'offsetHeight',
+        'clientWidth',
+        'clientHeight',
+        'scrollWidth',
+        'scrollHeight'
+      ]) {
+        vi.spyOn(HTMLElement.prototype, prop as 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+          const cls = [...this.classList].find(c => c in sizes)
+          return (cls ? sizes[cls]?.[prop] : undefined) ?? 0
+        })
+      }
+      document.documentElement.style.overflow = 'scroll'
+      const el = await mount({})
+      await open(el)
+      // Chrome around the image: 26 px across, 102 px down (header, address bar, padding); 32 px viewport margin.
+      // Scale min(1, (1600-32-26)/1280, (900-32-102)/800) = 0.9575 → 1225 × 766.
+      const canvas = q(el, 'dialog .flowreel-canvas')
+      expect(canvas.style.width).toBe('1225px')
+      expect(document.documentElement.style.overflow).toBe('hidden')
+      ;(document.activeElement as HTMLElement).click()
+      await settle()
+      expect(document.documentElement.style.overflow).toBe('scroll')
+      document.documentElement.style.overflow = ''
+    })
+
     it('list mode frames can be enlarged too', async () => {
       const el = await mount({})
       q(el, '.flowreel-mode').click()
