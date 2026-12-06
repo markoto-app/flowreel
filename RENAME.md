@@ -33,7 +33,6 @@ Outside the repository: the GitHub repository name, the npm package, the
 - `CHANGELOG.md`
 - `CODE_OF_CONDUCT.md`
 - `CONTRIBUTING.md`
-- `DECISIONS.md`: history; rename only the current-name mentions
 - `NOTICE`: product name
 - `README.md`: product name, install URL, imports, CLI
 - `RENAME.md`: this list
