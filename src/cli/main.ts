@@ -33,7 +33,9 @@ Commands:
             --dir DIR         raw output directory (default: config outputDir)
 
 Options for every command:
-  --config FILE   config file (default: nearest ${NAME}.config.{ts,mts,js,mjs})
+  --config FILE   config file (default: nearest ${NAME}.config.{ts,mts,js,mjs}); give it
+                  once per suite to publish or check several suites together (suites
+                  sharing a docs site or a published directory)
   --help, --version
 `
 
@@ -49,7 +51,7 @@ async function main(argv: string[]): Promise<number> {
     args: argv,
     allowPositionals: true,
     options: {
-      config: { type: 'string' },
+      config: { type: 'string', multiple: true },
       out: { type: 'string' },
       dir: { type: 'string' },
       summary: { type: 'string' },
@@ -72,16 +74,21 @@ async function main(argv: string[]): Promise<number> {
   }
   if (positionals.length > 1) throw new UsageError(`unexpected argument: ${positionals[1] ?? ''}`)
 
-  let config: ResolvedConfig
+  const configs: ResolvedConfig[] = []
   try {
-    config = await loadConfig(values.config ? { file: values.config } : {})
+    for (const file of values.config?.length ? values.config : [undefined]) {
+      configs.push(await loadConfig(file ? { file } : {}))
+    }
   } catch (error) {
     throw new UsageError(error instanceof Error ? error.message : String(error))
   }
+  const [config] = configs
+  if (!config) throw new UsageError('no config')
+  if (values.out && configs.length > 1) throw new UsageError('--out takes one config')
 
   switch (command) {
     case 'publish': {
-      const result = await publish(config, {
+      const result = await publish(configs, {
         ...(values.out ? { outDir: values.out } : {}),
         ...(values['git-friendly'] ? { gitFriendly: true } : {}),
         ...(values.all ? { all: true } : {}),
@@ -99,7 +106,7 @@ async function main(argv: string[]): Promise<number> {
       return result.exitCode
     }
     case 'check': {
-      const result = await check(config, values.strict ? { strict: true } : {})
+      const result = await check(configs, values.strict ? { strict: true } : {})
       if (values.json !== undefined) {
         console.log(JSON.stringify(result, null, 2))
       } else {
@@ -113,8 +120,8 @@ async function main(argv: string[]): Promise<number> {
       return result.exitCode
     }
     case 'skipped': {
-      const root = values.dir ? path.resolve(values.dir) : config.outputDir
-      const skipped = await readSkippedFlows(root)
+      const roots = values.dir ? [path.resolve(values.dir)] : [...new Set(configs.map(c => c.outputDir))]
+      const skipped = (await Promise.all(roots.map(readSkippedFlows))).flat()
       if (onGitHub) for (const line of skippedFlowsWarnings(skipped)) console.log(line)
       const markdown = skippedFlowsMarkdown(skipped)
       if (markdown) {

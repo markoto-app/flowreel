@@ -33,6 +33,9 @@ async function frame(file: string, shade: number): Promise<void> {
 
 interface VariantSpec {
   slug: string
+  /** Raw output directory under the root (default `raw`). */
+  raw?: string
+  suite?: string
   locale?: string
   variant?: string
   passed?: boolean | number
@@ -45,7 +48,7 @@ interface VariantSpec {
 async function variant(spec: VariantSpec): Promise<void> {
   const locale = spec.locale ?? 'de'
   const name = spec.variant ?? 'light-desktop'
-  const dir = path.join(root, 'raw', spec.slug, locale, name)
+  const dir = path.join(root, spec.raw ?? 'raw', spec.slug, locale, name)
   await mkdir(dir, { recursive: true })
   await frame(path.join(dir, '01.webp'), 200)
   const manifest = {
@@ -53,6 +56,7 @@ async function variant(spec: VariantSpec): Promise<void> {
     generator: 'test',
     title: spec.title ?? spec.slug,
     slug: spec.slug,
+    ...(spec.suite ? { suite: spec.suite } : {}),
     locale,
     variant: name,
     theme: name.startsWith('dark') ? 'dark' : 'light',
@@ -171,6 +175,75 @@ describe('publish', () => {
     const result = await publish(config())
     expect(result.invalid).toHaveLength(1)
     expect(result.exitCode).toBe(1)
+  })
+})
+
+describe('several suites in one published directory', () => {
+  const suite = (name: string, over: Config = {}) =>
+    resolveConfig({ suite: name, outputDir: `raw-${name}`, publish: { dir: 'pub' }, ...over }, root)
+
+  it('a suite replaces and removes only its own flows', async () => {
+    await variant({ slug: 'sign-in', raw: 'raw-console', suite: 'console' })
+    await variant({ slug: 'ask', raw: 'raw-site', suite: 'site' })
+    expect((await publish(suite('console'))).exitCode).toBe(0)
+    expect((await publish(suite('site'))).exitCode).toBe(0)
+    expect(JSON.parse(await readFile(pub('ask', 'index.json'), 'utf8'))).toMatchObject({ suite: 'site' })
+    // Publishing the console suite again leaves the site's flow alone.
+    const again = await publish(suite('console'))
+    expect(again.collected).toEqual([])
+    expect(await exists(pub('ask', 'index.json'))).toBe(true)
+    expect(await exists(pub('sign-in', 'index.json'))).toBe(true)
+    // ...and still collects its own flow once nothing records it.
+    await rm(path.join(root, 'raw-console', 'sign-in'), { recursive: true })
+    expect((await publish(suite('console'))).collected).toEqual(['sign-in'])
+    expect(await exists(pub('ask', 'index.json'))).toBe(true)
+  })
+
+  it("refuses to overwrite another suite's flow with the same id", async () => {
+    await variant({ slug: 'share', raw: 'raw-site', suite: 'site' })
+    await publish(suite('site'))
+    await variant({ slug: 'share', raw: 'raw-console', suite: 'console' })
+    const result = await publish(suite('console'))
+    expect(result.conflicts).toEqual([{ slug: 'share', suite: 'console', publishedBy: 'site' }])
+    expect(result.exitCode).toBe(1)
+    expect(publishSummaryMarkdown(result)).toContain('Published by another suite')
+    expect(JSON.parse(await readFile(pub('share', 'index.json'), 'utf8'))).toMatchObject({ suite: 'site' })
+  })
+
+  it("in a shared raw directory, publishes only the suite's own recordings", async () => {
+    await variant({ slug: 'sign-in', suite: 'console' })
+    await variant({ slug: 'ask', suite: 'site' })
+    const result = await publish(suite('console', { outputDir: 'raw' }))
+    expect(result.published.map(p => p.slug)).toEqual(['sign-in'])
+    expect(await exists(pub('ask', 'index.json'))).toBe(false)
+  })
+
+  it("publishing all suites at once checks the docs' embeds against all of them", async () => {
+    await mkdir(path.join(root, 'docs'), { recursive: true })
+    await writeFile(path.join(root, 'docs', 'a.md'), '<FlowPlayer id="sign-in" />\n<FlowPlayer id="ask" />\n')
+    await variant({ slug: 'sign-in', raw: 'raw-console', suite: 'console' })
+    await variant({ slug: 'ask', raw: 'raw-site', suite: 'site' })
+    const docs = { docs: { dir: 'docs' } }
+    const together = await publish([suite('console', docs), suite('site', docs)])
+    expect(together.missingEmbeds).toEqual([])
+    expect(together.exitCode).toBe(0)
+    expect(together.published.map(p => p.slug).sort()).toEqual(['ask', 'sign-in'])
+  })
+
+  it('check over several configs accepts embeds and next links of every suite', async () => {
+    await mkdir(path.join(root, 'docs'), { recursive: true })
+    await writeFile(path.join(root, 'docs', 'a.md'), '<FlowPlayer id="sign-in" />\n<FlowPlayer id="ask" />\n')
+    await variant({ slug: 'sign-in', raw: 'raw-console', suite: 'console', next: 'ask' })
+    await variant({ slug: 'ask', raw: 'raw-site', suite: 'site' })
+    const docs = { docs: { dir: 'docs' } }
+    const alone = await check(suite('console', docs), { strict: true })
+    expect(alone.problems.map(p => p.kind)).toEqual(['missing-flow'])
+    const together = await check([suite('console', docs), suite('site', docs)], { strict: true })
+    expect(together).toEqual({ problems: [], missingTranslations: {}, exitCode: 0 })
+  })
+
+  it('rejects a suite name that is not a slug', () => {
+    expect(() => resolveConfig({ suite: 'Console Flows' }, root)).toThrow(/suite/)
   })
 })
 

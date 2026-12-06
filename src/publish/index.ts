@@ -3,8 +3,8 @@
 
 // Programmatic API of the publisher; the CLI (`<name> publish|check|skipped`) wraps it.
 
-export { publish, publishAnnotations, publishSummaryJson, publishSummaryMarkdown } from './publish.js'
-export type { PublishOptions, PublishResult, VariantRef } from './publish.js'
+export { publish, publishAnnotations, publishSummaryJson, publishSummaryMarkdown, publishedSuite } from './publish.js'
+export type { PublishOptions, PublishResult, SuiteConflict, VariantRef } from './publish.js'
 export { check, captionKeys, type CheckProblem, type CheckResult } from './check.js'
 export {
   framesDiffer,
