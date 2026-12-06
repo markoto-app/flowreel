@@ -1,0 +1,43 @@
+# Attaches the `npm pack` tarball to a GitHub pre-release, so projects can
+# install a build before anything is on npm. Runs only for pre-release tags
+# (v1.2.3-next.0); npm publishing is release.yml's job.
+name: Pre-release tarball
+
+on:
+  push:
+    tags: ['v*-*']
+
+permissions:
+  contents: read
+
+jobs:
+  tarball:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # create the GitHub release and upload the tarball
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run lint && npm run typecheck && npm test
+      - name: Tag matches package.json
+        env:
+          TAG: ${{ github.ref_name }}
+        run: test "v$(node -p "require('./package.json').version")" = "$TAG"
+      - run: npm pack
+      - name: Create the pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" flowreel-*.tgz \
+            --prerelease \
+            --verify-tag \
+            --title "$TAG" \
+            --notes "Pre-release build, not on npm. Install with: npm install https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/$(ls flowreel-*.tgz)"
